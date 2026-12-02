@@ -36,6 +36,13 @@ import '../features/home/presentation/pages/home_screen.dart';
 import '../features/products/presentation/pages/product_detail_screen.dart';
 import '../features/products/presentation/pages/product_list_screen.dart';
 import '../features/products/presentation/pages/product_grid_screen.dart';
+import '../features/products/domain/entities/product.dart';
+
+// ============================================
+// IMPORTS BOUTIQUES
+// ============================================
+import '../features/stores/presentation/pages/store_detail_screen.dart';
+import '../features/stores/presentation/pages/stores_screen.dart';
 
 // ============================================
 // IMPORTS CATÉGORIES
@@ -118,14 +125,12 @@ import '../features/admin/presentation/pages/admin_banners_screen.dart';
 import '../features/admin/presentation/pages/admin_banner_form_screen.dart';
 import '../features/admin/presentation/pages/admin_settings_screen.dart';
 
-
 // ============================================
 // IMPORTS SUPPORT & DOCUMENTS LÉGAUX
 // ============================================
 import '../features/legal/presentation/pages/about_screen.dart';
 import '../features/legal/presentation/pages/privacy_policy_screen.dart';
 import '../features/legal/presentation/pages/terms_conditions_screen.dart';
-
 
 import '../features/support/presentation/pages/support_screen.dart';
 
@@ -153,7 +158,7 @@ import '../features/seller/presentation/pages/seller_profile_screen.dart';
 
 import '../features/seller/presentation/pages/seller_notifications_screen.dart';
 import '../features/seller/presentation/pages/seller_payouts_screen.dart';
-
+import '../features/driver/presentation/pages/driver_dashboard_screen.dart';
 
 // ============================================
 // CLASSE PRINCIPALE
@@ -188,7 +193,10 @@ class RouteGenerator {
         return _buildRoute(settings: settings, page: const RegisterScreen());
 
       case AppRoutes.forgotPassword:
-        return _buildRoute(settings: settings, page: const ForgotPasswordScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const ForgotPasswordScreen(),
+        );
 
       // ============================================
       // 🏠 ROUTE HOME
@@ -196,11 +204,20 @@ class RouteGenerator {
       case AppRoutes.home:
         return _buildRoute(settings: settings, page: const HomeScreen());
 
+      case AppRoutes.driverDashboard:
+        return RoleRouteGuard.deliveryDriverRoute(
+          settings: settings,
+          page: const DriverDashboardScreen(),
+        );
+
       // ============================================
       // 🧭 ROUTE EXPLORER
       // ============================================
       case AppRoutes.explore:
-        return _buildRoute(settings: settings, page: const CategoryListScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const CategoryListScreen(),
+        );
 
       // ============================================
       // 🛒 ROUTE PANIER
@@ -252,7 +269,10 @@ class RouteGenerator {
       // 🔒 ROUTE CHANGEMENT MOT DE PASSE
       // ============================================
       case AppRoutes.changePassword:
-        return _buildRoute(settings: settings, page: const ChangePasswordScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const ChangePasswordScreen(),
+        );
 
       // ============================================
       // 📍 ROUTE ADRESSES
@@ -279,7 +299,10 @@ class RouteGenerator {
       // 🔔 ROUTE NOTIFICATIONS
       // ============================================
       case AppRoutes.notifications:
-        return _buildRoute(settings: settings, page: const NotificationsScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const NotificationsScreen(),
+        );
 
       // ============================================
       // 📦 ROUTE STOCK
@@ -297,7 +320,22 @@ class RouteGenerator {
         final productId = arguments?['product_id'] ?? arguments?['id'] ?? 0;
         return _buildRoute(
           settings: settings,
-          page: ProductDetailScreen(productId: productId as int),
+          page: ProductDetailScreen(
+            productId: productId as int,
+            initialProduct: arguments?['product'] as Product?,
+          ),
+        );
+
+      // ============================================
+      // 🏪 ROUTES BOUTIQUES
+      // ============================================
+      case AppRoutes.stores:
+        return _buildRoute(settings: settings, page: const StoresScreen());
+
+      case AppRoutes.storeDetail:
+        return _buildRoute(
+          settings: settings,
+          page: StoreDetailScreen(slug: arguments?['slug'] as String? ?? ''),
         );
 
       // ============================================
@@ -347,14 +385,16 @@ class RouteGenerator {
       // 🏷️ ROUTE LISTE CATÉGORIES
       // ============================================
       case AppRoutes.categoryList:
-        return _buildRoute(settings: settings, page: const CategoryListScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const CategoryListScreen(),
+        );
 
       // ============================================
       // 🔍 ROUTE RECHERCHE
       // ============================================
       case AppRoutes.search:
         return _buildRoute(settings: settings, page: const SearchScreen());
-
 
       case AppRoutes.allReviews:
         final args = settings.arguments as Map<String, dynamic>?;
@@ -371,55 +411,49 @@ class RouteGenerator {
       // 🆘 ROUTE AIDE & SUPPORT
       // ============================================
       case AppRoutes.support:
-        return _buildRoute(
-          settings: settings,
-          page: const SupportScreen(),
-        );
-        
+        return _buildRoute(settings: settings, page: const SupportScreen());
+
       case AppRoutes.adminUserCreate:
         return _buildRoute(
           settings: settings,
           page: const AdminUserCreateScreen(),
         );
 
-        case AppRoutes.adminReviewDetail:
-          final args = settings.arguments as Map<String, dynamic>?;
-          return _buildRoute(
-            settings: settings,
-            page: AdminReviewDetailScreen(
-              reviewId: args?['review_id'] as int? ?? 0,
-            ),
-          );
-            // ============================================
-// ⚖️ DOCUMENTS LÉGAUX
-// ============================================
+      case AppRoutes.adminReviewDetail:
+        final args = settings.arguments as Map<String, dynamic>?;
+        return _buildRoute(
+          settings: settings,
+          page: AdminReviewDetailScreen(
+            reviewId: args?['review_id'] as int? ?? 0,
+          ),
+        );
+      // ============================================
+      // ⚖️ DOCUMENTS LÉGAUX
+      // ============================================
 
-case AppRoutes.termsConditions:
-  return _buildRoute(
-    settings: settings,
-    page: const TermsConditionsScreen(),
-  );
+      case AppRoutes.termsConditions:
+        return _buildRoute(
+          settings: settings,
+          page: const TermsConditionsScreen(),
+        );
 
-case AppRoutes.privacyPolicy:
-  return _buildRoute(
-    settings: settings,
-    page: const PrivacyPolicyScreen(),
-  );
+      case AppRoutes.privacyPolicy:
+        return _buildRoute(
+          settings: settings,
+          page: const PrivacyPolicyScreen(),
+        );
 
-
-
-case AppRoutes.about:
-  return _buildRoute(
-    settings: settings,
-    page: const AboutScreen(),
-  );
-
+      case AppRoutes.about:
+        return _buildRoute(settings: settings, page: const AboutScreen());
 
       // ============================================
       // 👑 ROUTE ADMIN - DASHBOARD
       // ============================================
       case AppRoutes.adminDashboard:
-        return _buildRoute(settings: settings, page: const AdminDashboardScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminDashboardScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - STATISTIQUES
@@ -431,19 +465,28 @@ case AppRoutes.about:
       // 👑 ROUTE ADMIN - RAPPORT VENTES
       // ============================================
       case AppRoutes.adminSalesReport:
-        return _buildRoute(settings: settings, page: const AdminSalesReportScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminSalesReportScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - NOTIFICATIONS
       // ============================================
       case AppRoutes.adminNotifications:
-        return _buildRoute(settings: settings, page: const AdminNotificationsScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminNotificationsScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - PRODUITS
       // ============================================
       case AppRoutes.adminProducts:
-        return _buildRoute(settings: settings, page: const AdminProductsScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminProductsScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - FORMULAIRE PRODUIT
@@ -451,14 +494,19 @@ case AppRoutes.about:
       case AppRoutes.adminProductForm:
         return _buildRoute(
           settings: settings,
-          page: AdminProductFormScreen(productId: arguments?['product_id'] as int?),
+          page: AdminProductFormScreen(
+            productId: arguments?['product_id'] as int?,
+          ),
         );
 
       // ============================================
       // 👑 ROUTE ADMIN - CATÉGORIES
       // ============================================
       case AppRoutes.adminCategories:
-        return _buildRoute(settings: settings, page: const AdminCategoriesScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminCategoriesScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - FORMULAIRE CATÉGORIE
@@ -466,7 +514,9 @@ case AppRoutes.about:
       case AppRoutes.adminCategoryForm:
         return _buildRoute(
           settings: settings,
-          page: AdminCategoryFormScreen(categoryId: arguments?['category_id'] as int?),
+          page: AdminCategoryFormScreen(
+            categoryId: arguments?['category_id'] as int?,
+          ),
         );
 
       // ============================================
@@ -496,7 +546,9 @@ case AppRoutes.about:
       case AppRoutes.adminOrderDetail:
         return _buildRoute(
           settings: settings,
-          page: AdminOrderDetailScreen(orderId: arguments?['order_id'] as int? ?? 0),
+          page: AdminOrderDetailScreen(
+            orderId: arguments?['order_id'] as int? ?? 0,
+          ),
         );
 
       // ============================================
@@ -511,7 +563,9 @@ case AppRoutes.about:
       case AppRoutes.adminUserDetail:
         return _buildRoute(
           settings: settings,
-          page: AdminUserDetailScreen(userId: arguments?['user_id'] as int? ?? 0),
+          page: AdminUserDetailScreen(
+            userId: arguments?['user_id'] as int? ?? 0,
+          ),
         );
 
       // ============================================
@@ -524,7 +578,10 @@ case AppRoutes.about:
       // 👑 ROUTE ADMIN - PROMOTIONS
       // ============================================
       case AppRoutes.adminPromotions:
-        return _buildRoute(settings: settings, page: const AdminPromotionsScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminPromotionsScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - FORMULAIRE PROMOTION
@@ -532,20 +589,28 @@ case AppRoutes.about:
       case AppRoutes.adminPromotionForm:
         return _buildRoute(
           settings: settings,
-          page: AdminPromotionFormScreen(promotionId: arguments?['promotion_id'] as int?),
+          page: AdminPromotionFormScreen(
+            promotionId: arguments?['promotion_id'] as int?,
+          ),
         );
 
       // ============================================
       // 👑 ROUTE ADMIN - AVIS
       // ============================================
       case AppRoutes.adminReviews:
-        return _buildRoute(settings: settings, page: const AdminReviewsScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminReviewsScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - BANNIÈRES
       // ============================================
       case AppRoutes.adminBanners:
-        return _buildRoute(settings: settings, page: const AdminBannersScreen());
+        return _buildRoute(
+          settings: settings,
+          page: const AdminBannersScreen(),
+        );
 
       // ============================================
       // 👑 ROUTE ADMIN - FORMULAIRE BANNIÈRE
@@ -553,15 +618,20 @@ case AppRoutes.about:
       case AppRoutes.adminBannerForm:
         return _buildRoute(
           settings: settings,
-          page: AdminBannerFormScreen(bannerId: arguments?['banner_id'] as int?),
+          page: AdminBannerFormScreen(
+            bannerId: arguments?['banner_id'] as int?,
+          ),
         );
 
       // ============================================
       // 👑 ROUTE ADMIN - PARAMÈTRES
       // ============================================
       case AppRoutes.adminSettings:
-        return _buildRoute(settings: settings, page: const AdminSettingsScreen());
-      
+        return _buildRoute(
+          settings: settings,
+          page: const AdminSettingsScreen(),
+        );
+
       // 🏪 ROUTE VENDEUR - DASHBOARD
       // ============================================
       case AppRoutes.sellerDashboard:
@@ -613,10 +683,7 @@ case AppRoutes.about:
       // 🏪 VENDEUR — STATISTIQUES
       // ============================================
       case AppRoutes.sellerStats:
-        return _buildRoute(
-          settings: settings,
-          page: const SellerStatsScreen(),
-        );
+        return _buildRoute(settings: settings, page: const SellerStatsScreen());
 
       case AppRoutes.sellerAccountProfile:
         return _buildRoute(
@@ -657,7 +724,6 @@ case AppRoutes.about:
           page: const SellerStocksScreen(),
         );
 
-      
       // ============================================
       // ROUTE PAR DÉFAUT
       // ============================================
@@ -681,15 +747,13 @@ case AppRoutes.about:
         return FadeTransition(
           opacity: animation,
           child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.02, 0),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeInOut,
-              ),
-            ),
+            position:
+                Tween<Offset>(
+                  begin: const Offset(0.02, 0),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(parent: animation, curve: Curves.easeInOut),
+                ),
             child: child,
           ),
         );

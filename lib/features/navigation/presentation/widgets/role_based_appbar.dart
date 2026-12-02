@@ -85,11 +85,7 @@ class RoleBasedAppBar extends StatelessWidget implements PreferredSizeWidget {
                   color: roleColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  currentRole.icon,
-                  size: 20,
-                  color: roleColor,
-                ),
+                child: Icon(currentRole.icon, size: 20, color: roleColor),
               ),
               const SizedBox(width: 10),
 
@@ -129,11 +125,7 @@ class RoleBasedAppBar extends StatelessWidget implements PreferredSizeWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          currentRole.icon,
-                          size: 12,
-                          color: roleColor,
-                        ),
+                        Icon(currentRole.icon, size: 12, color: roleColor),
                         const SizedBox(width: 4),
                         Text(
                           currentRole.shortLabel,
@@ -183,10 +175,7 @@ class RoleBasedAppBar extends StatelessWidget implements PreferredSizeWidget {
                           decoration: BoxDecoration(
                             color: AppColors.error,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 1.5,
-                            ),
+                            border: Border.all(color: Colors.white, width: 1.5),
                           ),
                           constraints: const BoxConstraints(
                             minWidth: 16,
@@ -231,10 +220,7 @@ class RoleBasedAppBar extends StatelessWidget implements PreferredSizeWidget {
                           decoration: BoxDecoration(
                             color: AppColors.error,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 1.5,
-                            ),
+                            border: Border.all(color: Colors.white, width: 1.5),
                           ),
                           constraints: const BoxConstraints(
                             minWidth: 16,
@@ -277,6 +263,8 @@ class RoleBasedAppBar extends StatelessWidget implements PreferredSizeWidget {
         return AppColors.primaryDark;
       case UserRole.seller:
         return AppColors.warning;
+      case UserRole.deliveryDriver:
+        return AppColors.primary;
       case UserRole.client:
         return AppColors.primary;
       case UserRole.guest:

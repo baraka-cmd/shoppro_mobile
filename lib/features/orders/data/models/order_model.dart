@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/order.dart';
 import '../../domain/entities/order_item.dart';
+import '../../domain/entities/order_shipment.dart';
 import 'order_item_model.dart';
 
 class OrderModel extends Order {
@@ -20,6 +21,7 @@ class OrderModel extends Order {
     required super.id,
     required super.orderNumber,
     required super.items,
+    super.shipments,
     super.subtotal,
     super.discount,
     super.couponDiscount,
@@ -61,20 +63,13 @@ class OrderModel extends Order {
 
     // ✅ Parser l'adresse de facturation
     final billingAddress = _parseAddress(json['billing_address']);
-
-    // ⚠️ DEBUG (à retirer plus tard)
-    debugPrint('═══════════════════════════════════════');
-    debugPrint('📦 Parsing Order #${json['id']}');
-    debugPrint('👤 User : ${user?.name ?? 'NULL'}');
-    debugPrint('📍 Shipping : ${shippingAddress?.city ?? 'NULL'}');
-    debugPrint('🏢 Billing : ${billingAddress?.city ?? 'NULL'}');
-    debugPrint('📦 Items : ${items.length}');
-    debugPrint('═══════════════════════════════════════');
+    final shipments = _parseShipments(json['shipments']);
 
     return OrderModel(
       id: _parseInt(json['id']),
       orderNumber: _parseString(json['order_number']),
       items: items,
+      shipments: shipments,
       subtotal: _parseDouble(json['subtotal']),
       discount: _parseDouble(json['discount']),
       couponDiscount: _parseDouble(json['coupon_discount']),
@@ -82,8 +77,10 @@ class OrderModel extends Order {
       tax: _parseDouble(json['tax']),
       total: _parseDouble(json['total']),
       status: _parseString(json['status'], defaultValue: 'pending'),
-      paymentStatus:
-          _parseString(json['payment_status'], defaultValue: 'pending'),
+      paymentStatus: _parseString(
+        json['payment_status'],
+        defaultValue: 'pending',
+      ),
       shippingMethod: _parseNullableString(json['shipping_method']),
       trackingNumber: _parseNullableString(json['tracking_number']),
       estimatedDeliveryDate: _parseDate(json['estimated_delivery_date']),
@@ -117,6 +114,7 @@ class OrderModel extends Order {
           .whereType<OrderItemModel>()
           .map((item) => item.toJson())
           .toList(),
+      'shipments': shipments.map(_shipmentToJson).toList(),
       'subtotal': subtotal,
       'discount': discount,
       'coupon_discount': couponDiscount,
@@ -156,6 +154,7 @@ class OrderModel extends Order {
       items: order.items
           .map((item) => OrderItemModel.fromEntity(item))
           .toList(),
+      shipments: order.shipments,
       subtotal: order.subtotal,
       discount: order.discount,
       couponDiscount: order.couponDiscount,
@@ -182,6 +181,36 @@ class OrderModel extends Order {
     );
   }
 
+  static List<OrderShipment> _parseShipments(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map(
+          (shipment) =>
+              OrderShipment.fromJson(Map<String, dynamic>.from(shipment)),
+        )
+        .toList(growable: false);
+  }
+
+  static Map<String, dynamic> _shipmentToJson(OrderShipment shipment) {
+    return {
+      'id': shipment.id,
+      'fulfillment_type': shipment.fulfillmentType,
+      'seller_id': shipment.sellerId,
+      'seller': shipment.seller?.toJson(),
+      'item_ids': shipment.itemIds,
+      'shipping_method': shipment.shippingMethod,
+      'shipping_fee': shipment.shippingFee,
+      'status': shipment.status,
+      'carrier': shipment.carrier,
+      'tracking_number': shipment.trackingNumber,
+      'tracking_url': shipment.trackingUrl,
+      'estimated_delivery_at': shipment.estimatedDeliveryAt?.toIso8601String(),
+      'shipped_at': shipment.shippedAt?.toIso8601String(),
+      'delivered_at': shipment.deliveredAt?.toIso8601String(),
+    };
+  }
+
   // ============================================
   // HELPERS DE PARSING
   // ============================================
@@ -192,9 +221,10 @@ class OrderModel extends Order {
 
     return itemsJson
         .whereType<Map>()
-        .map((itemJson) => OrderItemModel.fromJson(
-              Map<String, dynamic>.from(itemJson),
-            ))
+        .map(
+          (itemJson) =>
+              OrderItemModel.fromJson(Map<String, dynamic>.from(itemJson)),
+        )
         .toList();
   }
 
@@ -217,9 +247,7 @@ class OrderModel extends Order {
     if (addressJson is! Map) return null;
 
     try {
-      return OrderAddress.fromJson(
-        Map<String, dynamic>.from(addressJson),
-      );
+      return OrderAddress.fromJson(Map<String, dynamic>.from(addressJson));
     } catch (e) {
       debugPrint('❌ Erreur parse address: $e');
       return null;

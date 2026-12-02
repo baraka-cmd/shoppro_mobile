@@ -10,6 +10,10 @@
     <!-- État du réseau (pour l'offline/sync) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Localisation au premier plan uniquement pour les livreurs -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Micro (recherche vocale) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -18,7 +22,8 @@
     <application
         android:label="shoppro"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true">
 
         <activity
             android:name=".MainActivity"

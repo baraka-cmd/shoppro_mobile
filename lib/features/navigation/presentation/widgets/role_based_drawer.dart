@@ -24,9 +24,7 @@ class RoleBasedDrawer extends StatelessWidget {
     return Drawer(
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(
-          right: Radius.circular(25),
-        ),
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(25)),
       ),
       child: SafeArea(
         child: Column(
@@ -63,10 +61,7 @@ class RoleBasedDrawer extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 25),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            roleColor,
-            roleColor.withValues(alpha: 0.75),
-          ],
+          colors: [roleColor, roleColor.withValues(alpha: 0.75)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -180,6 +175,17 @@ class RoleBasedDrawer extends StatelessWidget {
         return _buildAdminMenu(context);
       case UserRole.seller:
         return _buildSellerMenu(context);
+      case UserRole.deliveryDriver:
+        return [
+          _buildSectionLabel('LIVRAISONS'),
+          _buildDrawerItem(
+            context: context,
+            icon: Icons.delivery_dining,
+            title: 'Colis affectés',
+            route: AppRoutes.driverDashboard,
+            color: AppColors.primary,
+          ),
+        ];
       case UserRole.client:
         return _buildClientMenu(context);
       case UserRole.guest:
@@ -264,6 +270,14 @@ class RoleBasedDrawer extends StatelessWidget {
         route: AppRoutes.adminSettings,
         color: AppColors.textSecondary,
       ),
+      if (context.watch<AuthProvider>().isDeliveryDriver)
+        _buildDrawerItem(
+          context: context,
+          icon: Icons.delivery_dining,
+          title: 'Espace livreur',
+          route: AppRoutes.driverDashboard,
+          color: AppColors.primary,
+        ),
     ];
   }
 
@@ -293,6 +307,14 @@ class RoleBasedDrawer extends StatelessWidget {
         color: AppColors.warning,
         badge: '5',
       ),
+      if (context.watch<AuthProvider>().isDeliveryDriver)
+        _buildDrawerItem(
+          context: context,
+          icon: Icons.delivery_dining,
+          title: 'Mes livraisons',
+          route: AppRoutes.driverDashboard,
+          color: AppColors.primary,
+        ),
 
       _buildSectionLabel('ANALYSE'),
       _buildDrawerItem(
@@ -409,9 +431,7 @@ class RoleBasedDrawer extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(
-            color: AppColors.borderColor.withValues(alpha: 0.5),
-          ),
+          top: BorderSide(color: AppColors.borderColor.withValues(alpha: 0.5)),
         ),
       ),
       child: Row(
@@ -421,11 +441,7 @@ class RoleBasedDrawer extends StatelessWidget {
               onPressed: () {
                 _showLogoutDialog(context);
               },
-              icon: const Icon(
-                Icons.logout,
-                size: 18,
-                color: AppColors.error,
-              ),
+              icon: const Icon(Icons.logout, size: 18, color: AppColors.error),
               label: const Text(
                 'Se déconnecter',
                 style: TextStyle(
@@ -505,9 +521,7 @@ class RoleBasedDrawer extends StatelessWidget {
         Navigator.of(context).pop();
         Navigator.of(context).pushNamed(route);
       },
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       hoverColor: color.withValues(alpha: 0.05),
     );
   }
@@ -658,6 +672,8 @@ class RoleBasedDrawer extends StatelessWidget {
         return AppColors.primaryDark;
       case UserRole.seller:
         return AppColors.warning;
+      case UserRole.deliveryDriver:
+        return AppColors.primary;
       case UserRole.client:
         return AppColors.primary;
       case UserRole.guest:

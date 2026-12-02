@@ -142,15 +142,17 @@ class OrderTimeline extends StatelessWidget {
                         : AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  event.formattedDate,
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 11,
-                    color: AppColors.textLight,
+                if (event.date != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    event.formattedDate,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 11,
+                      color: AppColors.textLight,
+                    ),
                   ),
-                ),
+                ],
                 if (event.hasLocation) ...[
                   const SizedBox(height: 2),
                   Row(

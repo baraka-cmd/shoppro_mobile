@@ -64,9 +64,54 @@ class OrderCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  OrderStatusBadge(status: order.status, compact: true),
+                  OrderStatusBadge(status: order.displayStatus, compact: true),
                 ],
               ),
+
+              if (order.hasMultipleSellerGroups) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.store_mall_directory_outlined,
+                      size: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Préparée par ${order.sellerGroups.length} boutiques',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (order.shipmentProgressLabel case final progressLabel?) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.local_shipping_outlined,
+                      size: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        progressLabel,
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
 
               const SizedBox(height: 10),
 
@@ -90,7 +135,8 @@ class OrderCard extends StatelessWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(7),
-                          child: item.productImage != null &&
+                          child:
+                              item.productImage != null &&
                                   item.productImage!.isNotEmpty
                               ? CachedNetworkImage(
                                   imageUrl: item.productImage!,
@@ -105,13 +151,13 @@ class OrderCard extends StatelessWidget {
                                   ),
                                   errorWidget: (context, url, error) =>
                                       Container(
-                                    color: AppColors.surface,
-                                    child: const Icon(
-                                      Icons.image_outlined,
-                                      size: 20,
-                                      color: AppColors.textLight,
-                                    ),
-                                  ),
+                                        color: AppColors.surface,
+                                        child: const Icon(
+                                          Icons.image_outlined,
+                                          size: 20,
+                                          color: AppColors.textLight,
+                                        ),
+                                      ),
                                 )
                               : Container(
                                   color: AppColors.surface,
@@ -214,8 +260,8 @@ class OrderCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (onTrack != null &&
-                          order.status != 'delivered' &&
-                          order.status != 'cancelled')
+                          order.displayStatus != 'delivered' &&
+                          order.displayStatus != 'cancelled')
                         TextButton(
                           onPressed: onTrack,
                           style: TextButton.styleFrom(

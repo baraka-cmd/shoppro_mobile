@@ -18,12 +18,7 @@ import '../../../products/domain/entities/product.dart';
 // ENUM DE TYPE DE SECTION
 // ============================================
 
-enum DynamicSectionType {
-  products,
-  banner,
-  categories,
-  custom,
-}
+enum DynamicSectionType { products, banner, categories, custom }
 
 // ============================================
 // WIDGET PRINCIPAL
@@ -180,7 +175,7 @@ class DynamicSectionItem extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.72,
+        childAspectRatio: 0.65,
       ),
       itemCount: products!.length > 4 ? 4 : products!.length,
       itemBuilder: (context, index) {
@@ -221,9 +216,8 @@ class DynamicSectionItem extends StatelessWidget {
                         ? CachedNetworkImage(
                             imageUrl: product.mainImage!,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              color: AppColors.surface,
-                            ),
+                            placeholder: (context, url) =>
+                                Container(color: AppColors.surface),
                             errorWidget: (context, url, error) => Container(
                               color: AppColors.surface,
                               child: const Icon(

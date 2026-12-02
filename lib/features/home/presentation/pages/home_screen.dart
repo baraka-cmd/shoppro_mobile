@@ -23,8 +23,10 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../products/domain/entities/product.dart';
 import '../../../products/presentation/providers/product_provider.dart';
 import '../../../products/presentation/providers/category_provider.dart';
+import '../../../stores/presentation/providers/store_provider.dart';
 import '../../../cart/presentation/providers/cart_provider.dart';
 import '../../../favorites/presentation/providers/favorite_provider.dart';
 import '../../../favorites/domain/entities/favorite.dart';
@@ -34,6 +36,7 @@ import '../providers/banner_provider.dart';
 import '../widgets/home_appbar.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/category_grid.dart';
+import '../../../stores/presentation/widgets/featured_stores_section.dart';
 import '../widgets/flash_sale_section.dart';
 import '../widgets/best_sellers_section.dart';
 import '../widgets/recommended_section.dart';
@@ -56,8 +59,6 @@ class HomeScreen extends StatefulWidget {
 // ============================================
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentNavIndex = 0;
-
   // ============================================
   // INIT
   // ============================================
@@ -65,7 +66,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAllData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _loadAllData();
+      }
+    });
   }
 
   // ============================================
@@ -80,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<ProductProvider>().loadPopularProducts(),
       context.read<ProductProvider>().loadOnSaleProducts(),
       context.read<CategoryProvider>().loadCategories(),
+      context.read<StoreProvider>().loadStores(refresh: true),
       context.read<CartProvider>().loadCart(),
       context.read<FavoriteProvider>().loadFavorites(),
       context.read<NotificationProvider>().loadNotifications(),
@@ -99,41 +105,23 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================
 
   void _onNavItemSelected(int index) {
-    setState(() {
-      _currentNavIndex = index;
-    });
-
     switch (index) {
       case 0: // Accueil
         // Déjà sur l'accueil, ne rien faire
         break;
       case 1: // Explorer
         Navigator.of(context).pushNamed(AppRoutes.categoryList);
-        _resetNavIndex();
         break;
       case 2: // Favoris
         Navigator.of(context).pushNamed(AppRoutes.favorites);
-        _resetNavIndex();
         break;
       case 3: // Panier
         Navigator.of(context).pushNamed(AppRoutes.cart);
-        _resetNavIndex();
         break;
       case 4: // Profil
         Navigator.of(context).pushNamed(AppRoutes.profile);
-        _resetNavIndex();
         break;
     }
-  }
-
-  void _resetNavIndex() {
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) {
-        setState(() {
-          _currentNavIndex = 0;
-        });
-      }
-    });
   }
 
   // ============================================
@@ -146,7 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final productProvider = context.watch<ProductProvider>();
     final categoryProvider = context.watch<CategoryProvider>();
     final bannerProvider = context.watch<BannerProvider>();
-    final cartProvider = context.watch<CartProvider>();
     final favoriteProvider = context.watch<FavoriteProvider>();
 
     return Scaffold(
@@ -189,9 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     // ============================================
                     // ESPACE EN BAS (pour la barre flottante)
                     // ============================================
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 100),
-                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 100)),
                   ],
                 ),
               ),
@@ -212,10 +197,6 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================
 
   Widget _buildBottomNavigation(BuildContext context) {
-    final authProvider = context.watch<AuthProvider>();
-    final productProvider = context.watch<ProductProvider>();
-    final categoryProvider = context.watch<CategoryProvider>();
-    final bannerProvider = context.watch<BannerProvider>();
     final cartProvider = context.watch<CartProvider>();
     final favoriteProvider = context.watch<FavoriteProvider>();
 
@@ -247,10 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
 
     return RoleBasedNavigation(
-      roleItems: {
-        UserRole.client: items,
-        UserRole.guest: items,
-      },
+      roleItems: {UserRole.client: items, UserRole.guest: items},
       onItemSelected: _onNavItemSelected,
     );
   }
@@ -264,7 +242,6 @@ class _HomeScreenState extends State<HomeScreen> {
     BannerProvider bannerProvider,
     FavoriteProvider favoriteProvider,
   ) {
-    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -304,43 +281,52 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 15),
 
         // ============================================
-        // 3. FLASH SALE
+        // 3. BOUTIQUES PUBLIQUES
+        // ============================================
+        const FeaturedStoresSection(),
+
+        const SizedBox(height: 15),
+
+        // ============================================
+        // 4. FLASH SALE
         // ============================================
         if (productProvider.onSaleProducts.isNotEmpty)
           FlashSaleSection(
             products: productProvider.onSaleProducts.take(6).toList(),
             endTime: DateTime.now().add(const Duration(hours: 5)),
             onSeeAllTap: () {
-              Navigator.of(context).pushNamed(AppRoutes.productList, arguments: {
-                'title': 'Ventes Flash',
-                'on_sale': true,
-              });
+              Navigator.of(context).pushNamed(
+                AppRoutes.productList,
+                arguments: {'title': 'Ventes Flash', 'on_sale': true},
+              );
             },
-            onProductTap: (product) => _navigateToProduct(product.id),
+            onProductTap: _navigateToProduct,
           ),
 
         const SizedBox(height: 15),
 
         // ============================================
-        // 4. MEILLEURES VENTES
+        // 5. MEILLEURES VENTES
         // ============================================
         if (productProvider.popularProducts.isNotEmpty)
           BestSellersSection(
             products: productProvider.popularProducts.take(6).toList(),
             onSeeAllTap: () {
-              Navigator.of(context).pushNamed(AppRoutes.productList, arguments: {
-                'title': 'Meilleures ventes',
-              });
+              Navigator.of(context).pushNamed(
+                AppRoutes.productList,
+                arguments: {'title': 'Meilleures ventes'},
+              );
             },
-            onProductTap: (product) => _navigateToProduct(product.id),
+            onProductTap: _navigateToProduct,
             onToggleFavorite: (product) => _toggleFavorite(product),
-            isFavorite: (product) => favoriteProvider.isFavoriteSync(product.id),
+            isFavorite: (product) =>
+                favoriteProvider.isFavoriteSync(product.id),
           ),
 
         const SizedBox(height: 15),
 
         // ============================================
-        // 5. BANNIÈRE PUBLICITAIRE
+        // 6. BANNIÈRE PUBLICITAIRE
         // ============================================
         const AdBanner(
           title: 'Livraison gratuite',
@@ -353,26 +339,28 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 15),
 
         // ============================================
-        // 6. RECOMMANDÉS
+        // 7. RECOMMANDÉS
         // ============================================
         if (productProvider.featuredProducts.isNotEmpty)
           RecommendedSection(
             products: productProvider.featuredProducts.take(4).toList(),
             contextMessage: 'Sélection personnalisée pour vous',
             onSeeAllTap: () {
-              Navigator.of(context).pushNamed(AppRoutes.productList, arguments: {
-                'title': 'Pour vous',
-              });
+              Navigator.of(context).pushNamed(
+                AppRoutes.productList,
+                arguments: {'title': 'Pour vous'},
+              );
             },
-            onProductTap: (product) => _navigateToProduct(product.id),
+            onProductTap: _navigateToProduct,
             onToggleFavorite: (product) => _toggleFavorite(product),
-            isFavorite: (product) => favoriteProvider.isFavoriteSync(product.id),
+            isFavorite: (product) =>
+                favoriteProvider.isFavoriteSync(product.id),
           ),
 
         const SizedBox(height: 15),
 
         // ============================================
-        // 7. BLOG
+        // 8. BLOG
         // ============================================
         BlogSection(
           articles: const [
@@ -403,17 +391,23 @@ class _HomeScreenState extends State<HomeScreen> {
   // NAVIGATION
   // ============================================
 
-  void _navigateToProduct(int productId) {
+  void _navigateToProduct(Product product) {
     Navigator.of(context).pushNamed(
       AppRoutes.productDetail,
-      arguments: {'product_id': productId},
+      arguments: {'product_id': product.id, 'product': product},
     );
+  }
+
+  void _navigateToProductById(int productId) {
+    Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.productDetail, arguments: {'product_id': productId});
   }
 
   void _handleBannerTap(dynamic banner) {
     // Navigation selon le type de cible du banner
     if (banner.targetType == 'product' && banner.targetId != null) {
-      _navigateToProduct(banner.targetId as int);
+      _navigateToProductById(banner.targetId as int);
     } else if (banner.targetType == 'category' && banner.targetId != null) {
       Navigator.of(context).pushNamed(
         AppRoutes.categoryDetail,
@@ -423,69 +417,73 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _toggleFavorite(dynamic product) async {
-  final favoriteProvider = context.read<FavoriteProvider>();
+    final favoriteProvider = context.read<FavoriteProvider>();
 
-  // Vérifier si le produit est déjà en favori
-  final isFav = await favoriteProvider.isFavorite(product.id);
+    // Vérifier si le produit est déjà en favori
+    final isFav = await favoriteProvider.isFavorite(product.id);
 
-  if (isFav) {
-    // Retirer des favoris
-    final success = await favoriteProvider.removeByProductId(product.id);
+    if (isFav) {
+      // Retirer des favoris
+      final success = await favoriteProvider.removeByProductId(product.id);
 
-    if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Retiré des favoris',
-            style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
+      if (success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Retiré des favoris',
+              style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
+            ),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.all(20),
+            duration: Duration(seconds: 2),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
           ),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.all(20),
-          duration: Duration(seconds: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-          ),
-        ),
+        );
+      }
+    } else {
+      // Ajouter aux favoris
+      final favorite = Favorite(
+        id: DateTime.now().millisecondsSinceEpoch,
+        productId: product.id,
+        productName: product.name,
+        productImage: product.fullImageUrl.isNotEmpty
+            ? product.fullImageUrl
+            : product.mainImage,
+        productSku: product.sku ?? '',
+        productPrice: product.price,
+        productDiscountPrice: product.hasDiscount
+            ? product.discountPrice
+            : null,
+        isInStock: product.isInStock,
+        stock: product.stock,
+        averageRating: product.averageRating,
+        addedAt: DateTime.now(),
+        seller: product.seller,
+        sellerIdentityKnown: true,
       );
-    }
-  } else {
-    // Ajouter aux favoris
-    final favorite = Favorite(
-      id: DateTime.now().millisecondsSinceEpoch,
-      productId: product.id,
-      productName: product.name,
-      productImage: product.fullImageUrl.isNotEmpty
-          ? product.fullImageUrl
-          : product.mainImage,
-      productSku: product.sku ?? '',
-      productPrice: product.price,
-      productDiscountPrice: product.hasDiscount ? product.discountPrice : null,
-      isInStock: product.isInStock,
-      stock: product.stock,
-      averageRating: product.averageRating,
-      addedAt: DateTime.now(),
-    );
 
-    final success = await favoriteProvider.addFavorite(favorite);
+      final success = await favoriteProvider.addFavorite(favorite);
 
-    if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Ajouté aux favoris !',
-            style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
+      if (success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Ajouté aux favoris !',
+              style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
+            ),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.all(20),
+            duration: Duration(seconds: 2),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
           ),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.all(20),
-          duration: Duration(seconds: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-          ),
-        ),
-      );
+        );
+      }
     }
   }
-}
 }

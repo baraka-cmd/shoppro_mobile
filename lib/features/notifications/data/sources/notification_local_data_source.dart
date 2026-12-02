@@ -92,7 +92,7 @@ class NotificationLocalDataSource {
   }
 
   /// Restaurer le snapshot des notifications
-  Future<List<AppNotification>?> restoreNotificationsSnapshot() async {
+  Future<List<AppNotification>?> getNotificationsSnapshot() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final snapshotJson = prefs.getString(_notificationsSnapshotKey);
@@ -106,6 +106,19 @@ class NotificationLocalDataSource {
           .whereType<Map<String, dynamic>>()
           .map((json) => AppNotificationModel.fromJson(json))
           .toList();
+
+      return notifications;
+    } catch (e) {
+      debugPrint('❌ Erreur getNotificationsSnapshot: $e');
+      return null;
+    }
+  }
+
+  /// Restaurer le snapshot des notifications
+  Future<List<AppNotification>?> restoreNotificationsSnapshot() async {
+    try {
+      final notifications = await getNotificationsSnapshot();
+      if (notifications == null) return null;
 
       await saveNotifications(notifications);
       await clearNotificationsSnapshot();

@@ -6,6 +6,7 @@
 // ============================================
 
 import '../../domain/entities/favorite.dart';
+import '../../../products/data/models/seller_summary_model.dart';
 
 class FavoriteModel extends Favorite {
   const FavoriteModel({
@@ -25,6 +26,8 @@ class FavoriteModel extends Favorite {
     super.priceAlertThreshold,
     super.collectionName,
     super.note,
+    super.seller,
+    super.sellerIdentityKnown,
   });
 
   /// Créer depuis JSON
@@ -46,6 +49,14 @@ class FavoriteModel extends Favorite {
       priceAlertThreshold: _parseNullableDouble(json['price_alert_threshold']),
       collectionName: _parseNullableString(json['collection_name']),
       note: _parseNullableString(json['note']),
+      seller: json['seller'] is Map
+          ? SellerSummaryModel.fromJson(
+              Map<String, dynamic>.from(json['seller'] as Map),
+            )
+          : null,
+      sellerIdentityKnown: json['seller_identity_known'] is bool
+          ? json['seller_identity_known'] as bool
+          : json.containsKey('seller'),
     );
   }
 
@@ -69,6 +80,10 @@ class FavoriteModel extends Favorite {
       'price_alert_threshold': priceAlertThreshold,
       'collection_name': collectionName,
       'note': note,
+      'seller': seller == null
+          ? null
+          : SellerSummaryModel.fromEntity(seller!).toJson(),
+      'seller_identity_known': sellerIdentityKnown,
     };
   }
 
@@ -91,6 +106,8 @@ class FavoriteModel extends Favorite {
       priceAlertThreshold: favorite.priceAlertThreshold,
       collectionName: favorite.collectionName,
       note: favorite.note,
+      seller: favorite.seller,
+      sellerIdentityKnown: favorite.sellerIdentityKnown,
     );
   }
 

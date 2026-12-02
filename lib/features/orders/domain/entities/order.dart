@@ -9,12 +9,16 @@
 // Design ShopPro.
 // ============================================
 
+import '../../../products/domain/entities/seller_summary.dart';
 import 'order_item.dart';
+import 'order_shipment.dart';
+import 'order_seller_group.dart';
 
 class Order {
   final int id;
   final String orderNumber;
   final List<OrderItem> items;
+  final List<OrderShipment> shipments;
   final double subtotal;
   final double discount;
   final double couponDiscount;
@@ -45,6 +49,7 @@ class Order {
     required this.id,
     required this.orderNumber,
     required this.items,
+    this.shipments = const [],
     this.subtotal = 0,
     this.discount = 0,
     this.couponDiscount = 0,
@@ -78,6 +83,106 @@ class Order {
   int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);
   bool get hasItems => items.isNotEmpty;
 
+  List<OrderSellerGroup> get sellerGroups {
+    final groupedItems = <String, List<OrderItem>>{};
+    final identities = <String, OrderGroupIdentity>{};
+
+    for (final item in items) {
+      final key = !item.sellerIdentityKnown
+          ? 'unresolved'
+          : item.sellerId == null
+          ? 'shoppro'
+          : 'seller:${item.sellerId}';
+      groupedItems.putIfAbsent(key, () => []).add(item);
+      identities.putIfAbsent(
+        key,
+        () => OrderGroupIdentity(
+          sellerId: item.sellerId,
+          seller: item.seller,
+          sellerIdentityKnown: item.sellerIdentityKnown,
+        ),
+      );
+    }
+
+    return groupedItems.entries
+        .map(
+          (entry) => OrderSellerGroup(
+            sellerId: identities[entry.key]!.sellerId,
+            seller: identities[entry.key]!.seller,
+            sellerIdentityKnown: identities[entry.key]!.sellerIdentityKnown,
+            items: List.unmodifiable(entry.value),
+            shipments: List.unmodifiable(
+              shipments.where((shipment) {
+                if (entry.key == 'unresolved') return false;
+                if (entry.key == 'shoppro') return shipment.isShopPro;
+                return shipment.sellerId == identities[entry.key]!.sellerId;
+              }),
+            ),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  bool get hasMultipleSellerGroups => sellerGroups.length > 1;
+  bool get hasUnresolvedSellerIdentity =>
+      sellerGroups.any((group) => !group.sellerIdentityKnown);
+
+  String get displayStatus {
+    if (shipments.any((shipment) => shipment.status == 'partially_delivered')) {
+      return 'partially_delivered';
+    }
+    if (shipments.length < 2) return status;
+
+    final deliveredCount = shipments
+        .where((shipment) => shipment.status == 'delivered')
+        .length;
+    if (deliveredCount > 0 && deliveredCount < shipments.length) {
+      return 'partially_delivered';
+    }
+
+    final dispatchedCount = shipments
+        .where((shipment) => shipment.hasBeenDispatched)
+        .length;
+    if (dispatchedCount > 0 && dispatchedCount < shipments.length) {
+      return 'partially_shipped';
+    }
+
+    return status;
+  }
+
+  String? get shipmentProgressLabel {
+    if (shipments.isEmpty) return null;
+
+    if (shipments.any((shipment) => shipment.status == 'partially_delivered')) {
+      return 'Livraison partielle en cours';
+    }
+
+    final deliveredCount = shipments
+        .where((shipment) => shipment.status == 'delivered')
+        .length;
+    if (deliveredCount == shipments.length) {
+      return 'Tous les colis sont livrés';
+    }
+    if (deliveredCount > 0) {
+      return 'Livraison partielle : $deliveredCount/${shipments.length} colis livrés';
+    }
+
+    final dispatchedCount = shipments
+        .where((shipment) => shipment.hasBeenDispatched)
+        .length;
+    if (dispatchedCount == 0) {
+      if (shipments.every((shipment) => shipment.isTerminal)) {
+        return 'Tous les colis sont clôturés';
+      }
+      return '${shipments.length} colis en préparation';
+    }
+    if (dispatchedCount < shipments.length) {
+      return 'Expédition partielle : $dispatchedCount/${shipments.length} colis expédiés';
+    }
+
+    return 'Tous les colis sont expédiés';
+  }
+
   // ============================================
   // FORMATAGE
   // ============================================
@@ -89,6 +194,7 @@ class Order {
     if (shippingFee == 0) return 'Gratuite';
     return _formatPrice(shippingFee);
   }
+
   String get formattedTax => _formatPrice(tax);
 
   // ============================================
@@ -96,39 +202,70 @@ class Order {
   // ============================================
 
   String get statusLabel {
-    switch (status) {
-      case 'pending': return 'En attente';
-      case 'confirmed': return 'Confirmée';
-      case 'processing': return 'En préparation';
-      case 'shipped': return 'Expédiée';
-      case 'delivered': return 'Livrée';
-      case 'cancelled': return 'Annulée';
-      case 'refunded': return 'Remboursée';
-      case 'returned': return 'Retournée';
-      default: return status;
+    switch (displayStatus) {
+      case 'pending':
+        return 'En attente';
+      case 'confirmed':
+        return 'Confirmée';
+      case 'processing':
+        return 'En préparation';
+      case 'shipped':
+        return 'Expédiée';
+      case 'partially_shipped':
+        return 'Expédition partielle';
+      case 'partially_delivered':
+        return 'Livraison partielle';
+      case 'delivered':
+        return 'Livrée';
+      case 'cancelled':
+        return 'Annulée';
+      case 'refunded':
+        return 'Remboursée';
+      case 'returned':
+        return 'Retournée';
+      default:
+        return status;
     }
   }
 
   int get statusColorHex {
-    switch (status) {
-      case 'pending': return 0xFFF4B942;
-      case 'confirmed': return 0xFF3B82F6;
-      case 'processing': return 0xFF9C27B0;
-      case 'shipped': return 0xFF3B82F6;
-      case 'delivered': return 0xFF087F5B;
-      case 'cancelled': return 0xFFFF6B6B;
-      case 'refunded': return 0xFF68756F;
-      case 'returned': return 0xFF68756F;
-      default: return 0xFF68756F;
+    switch (displayStatus) {
+      case 'pending':
+        return 0xFFF4B942;
+      case 'confirmed':
+        return 0xFF3B82F6;
+      case 'processing':
+        return 0xFF9C27B0;
+      case 'shipped':
+        return 0xFF3B82F6;
+      case 'partially_shipped':
+      case 'partially_delivered':
+        return 0xFFF4B942;
+      case 'delivered':
+        return 0xFF087F5B;
+      case 'cancelled':
+        return 0xFFFF6B6B;
+      case 'refunded':
+        return 0xFF68756F;
+      case 'returned':
+        return 0xFF68756F;
+      default:
+        return 0xFF68756F;
     }
   }
 
-  bool get isActive => status == 'pending' || status == 'confirmed' || status == 'processing' || status == 'shipped';
-  bool get isDelivered => status == 'delivered';
+  bool get isActive =>
+      status == 'pending' ||
+      status == 'confirmed' ||
+      status == 'processing' ||
+      status == 'shipped' ||
+      displayStatus == 'partially_shipped' ||
+      displayStatus == 'partially_delivered';
+  bool get isDelivered => displayStatus == 'delivered';
   bool get isCancelled => status == 'cancelled';
   bool get canCancel => status == 'pending' || status == 'confirmed';
   bool get canReturn => status == 'delivered';
-  bool get canReorder => status == 'delivered' || status == 'cancelled';
+  bool get canReorder => displayStatus == 'delivered' || status == 'cancelled';
 
   // ============================================
   // PAIEMENT
@@ -136,12 +273,18 @@ class Order {
 
   String get paymentStatusLabel {
     switch (paymentStatus) {
-      case 'pending': return 'En attente';
-      case 'paid': return 'Payée';
-      case 'failed': return 'Échouée';
-      case 'refunded': return 'Remboursée';
-      case 'partially_refunded': return 'Partiellement remboursée';
-      default: return paymentStatus;
+      case 'pending':
+        return 'En attente';
+      case 'paid':
+        return 'Payée';
+      case 'failed':
+        return 'Échouée';
+      case 'refunded':
+        return 'Remboursée';
+      case 'partially_refunded':
+        return 'Partiellement remboursée';
+      default:
+        return paymentStatus;
     }
   }
 
@@ -152,18 +295,30 @@ class Order {
   // ============================================
 
   List<String> get timelineSteps {
-    return ['Commande confirmée', 'En préparation', 'Expédiée', 'En livraison', 'Livrée'];
+    return [
+      'Commande confirmée',
+      'En préparation',
+      'Expédiée',
+      'En livraison',
+      'Livrée',
+    ];
   }
 
   int get currentTimelineIndex {
     switch (status) {
       case 'pending':
-      case 'confirmed': return 0;
-      case 'processing': return 1;
-      case 'shipped': return 2;
-      case 'delivered': return 4;
-      case 'cancelled': return -1;
-      default: return 0;
+      case 'confirmed':
+        return 0;
+      case 'processing':
+        return 1;
+      case 'shipped':
+        return 2;
+      case 'delivered':
+        return 4;
+      case 'cancelled':
+        return -1;
+      default:
+        return 0;
     }
   }
 
@@ -182,8 +337,10 @@ class Order {
     final now = DateTime.now();
     final difference = now.difference(createdAt);
 
-    if (difference.inDays > 365) return '${(difference.inDays / 365).floor()} an(s)';
-    if (difference.inDays > 30) return '${(difference.inDays / 30).floor()} mois';
+    if (difference.inDays > 365)
+      return '${(difference.inDays / 365).floor()} an(s)';
+    if (difference.inDays > 30)
+      return '${(difference.inDays / 30).floor()} mois';
     if (difference.inDays > 0) return '${difference.inDays} jour(s)';
     if (difference.inHours > 0) return '${difference.inHours} heure(s)';
     if (difference.inMinutes > 0) return '${difference.inMinutes} min';
@@ -198,7 +355,8 @@ class Order {
   // VALIDATION
   // ============================================
 
-  bool get isValid => id > 0 && orderNumber.isNotEmpty && items.isNotEmpty && total >= 0;
+  bool get isValid =>
+      id > 0 && orderNumber.isNotEmpty && items.isNotEmpty && total >= 0;
   bool get hasPriceError => total < 0;
 
   // ============================================
@@ -229,6 +387,7 @@ class Order {
     int? id,
     String? orderNumber,
     List<OrderItem>? items,
+    List<OrderShipment>? shipments,
     double? subtotal,
     double? discount,
     double? couponDiscount,
@@ -257,6 +416,7 @@ class Order {
       id: id ?? this.id,
       orderNumber: orderNumber ?? this.orderNumber,
       items: items ?? this.items,
+      shipments: shipments ?? this.shipments,
       subtotal: subtotal ?? this.subtotal,
       discount: discount ?? this.discount,
       couponDiscount: couponDiscount ?? this.couponDiscount,
@@ -267,7 +427,8 @@ class Order {
       paymentStatus: paymentStatus ?? this.paymentStatus,
       shippingMethod: shippingMethod ?? this.shippingMethod,
       trackingNumber: trackingNumber ?? this.trackingNumber,
-      estimatedDeliveryDate: estimatedDeliveryDate ?? this.estimatedDeliveryDate,
+      estimatedDeliveryDate:
+          estimatedDeliveryDate ?? this.estimatedDeliveryDate,
       shippedAt: shippedAt ?? this.shippedAt,
       deliveredAt: deliveredAt ?? this.deliveredAt,
       couponCode: couponCode ?? this.couponCode,
@@ -292,6 +453,27 @@ class Order {
       'id': id,
       'order_number': orderNumber,
       'items': items.map((item) => item.toJson()).toList(),
+      'shipments': shipments
+          .map(
+            (shipment) => {
+              'id': shipment.id,
+              'fulfillment_type': shipment.fulfillmentType,
+              'seller_id': shipment.sellerId,
+              'seller': shipment.seller?.toJson(),
+              'item_ids': shipment.itemIds,
+              'shipping_method': shipment.shippingMethod,
+              'shipping_fee': shipment.shippingFee,
+              'status': shipment.status,
+              'carrier': shipment.carrier,
+              'tracking_number': shipment.trackingNumber,
+              'tracking_url': shipment.trackingUrl,
+              'estimated_delivery_at': shipment.estimatedDeliveryAt
+                  ?.toIso8601String(),
+              'shipped_at': shipment.shippedAt?.toIso8601String(),
+              'delivered_at': shipment.deliveredAt?.toIso8601String(),
+            },
+          )
+          .toList(),
       'subtotal': subtotal,
       'discount': discount,
       'coupon_discount': couponDiscount,
@@ -325,14 +507,28 @@ class Order {
     if (rawItems is List) {
       items = rawItems
           .whereType<Map>()
-          .map((itemJson) => OrderItem.fromJson(Map<String, dynamic>.from(itemJson)))
+          .map(
+            (itemJson) =>
+                OrderItem.fromJson(Map<String, dynamic>.from(itemJson)),
+          )
           .toList();
     }
+    final rawShipments = json['shipments'];
+    final shipments = rawShipments is List
+        ? rawShipments
+              .whereType<Map>()
+              .map(
+                (shipment) =>
+                    OrderShipment.fromJson(Map<String, dynamic>.from(shipment)),
+              )
+              .toList(growable: false)
+        : const <OrderShipment>[];
 
     return Order(
       id: (json['id'] as num?)?.toInt() ?? 0,
       orderNumber: json['order_number'] as String? ?? '',
       items: items,
+      shipments: shipments,
       subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
       discount: (json['discount'] as num?)?.toDouble() ?? 0,
       couponDiscount: (json['coupon_discount'] as num?)?.toDouble() ?? 0,
@@ -406,6 +602,18 @@ class Order {
         'items: $totalItems, total: $formattedTotal, '
         'status: $statusLabel, payment: $paymentStatusLabel)';
   }
+}
+
+class OrderGroupIdentity {
+  final int? sellerId;
+  final SellerSummary? seller;
+  final bool sellerIdentityKnown;
+
+  const OrderGroupIdentity({
+    required this.sellerId,
+    required this.seller,
+    required this.sellerIdentityKnown,
+  });
 }
 
 // ============================================
@@ -491,6 +699,8 @@ class OrderAddress {
   final String? state;
   final String? postalCode;
   final String country;
+  final double? latitude;
+  final double? longitude;
 
   const OrderAddress({
     required this.id,
@@ -502,13 +712,16 @@ class OrderAddress {
     this.state,
     this.postalCode,
     required this.country,
+    this.latitude,
+    this.longitude,
   });
 
   /// Adresse complète formatée
   String get fullAddress {
     final parts = <String>[];
     if (addressLine1.isNotEmpty) parts.add(addressLine1);
-    if (addressLine2 != null && addressLine2!.isNotEmpty) parts.add(addressLine2!);
+    if (addressLine2 != null && addressLine2!.isNotEmpty)
+      parts.add(addressLine2!);
     if (city.isNotEmpty) parts.add(city);
     if (state != null && state!.isNotEmpty) parts.add(state!);
     if (country.isNotEmpty) parts.add(country);
@@ -532,6 +745,8 @@ class OrderAddress {
       'state': state,
       'postal_code': postalCode,
       'country': country,
+      'latitude': latitude,
+      'longitude': longitude,
     };
   }
 
@@ -546,6 +761,8 @@ class OrderAddress {
       state: json['state'] as String?,
       postalCode: json['postal_code'] as String?,
       country: json['country'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 

@@ -7,6 +7,7 @@ import '../../../../core/constants/app_colors.dart';
 enum UserRole {
   admin,
   seller,
+  deliveryDriver,
   client,
   guest;
 
@@ -18,6 +19,10 @@ enum UserRole {
       case 'seller':
       case 'vendeur':
         return UserRole.seller;
+      case 'delivery_driver':
+      case 'deliverydriver':
+      case 'driver':
+        return UserRole.deliveryDriver;
       case 'client':
         return UserRole.client;
       default:
@@ -39,6 +44,10 @@ enum UserRole {
       return UserRole.seller;
     }
 
+    if (roles.contains('delivery_driver')) {
+      return UserRole.deliveryDriver;
+    }
+
     if (roles.contains('client')) {
       return UserRole.client;
     }
@@ -53,6 +62,8 @@ enum UserRole {
         return 'Administrateur';
       case UserRole.seller:
         return 'Vendeur';
+      case UserRole.deliveryDriver:
+        return 'Livreur';
       case UserRole.client:
         return 'Client';
       case UserRole.guest:
@@ -67,6 +78,8 @@ enum UserRole {
         return 'Admin';
       case UserRole.seller:
         return 'Vendeur';
+      case UserRole.deliveryDriver:
+        return 'Livreur';
       case UserRole.client:
         return 'Client';
       case UserRole.guest:
@@ -81,6 +94,8 @@ enum UserRole {
         return Icons.admin_panel_settings;
       case UserRole.seller:
         return Icons.storefront;
+      case UserRole.deliveryDriver:
+        return Icons.delivery_dining;
       case UserRole.client:
         return Icons.person;
       case UserRole.guest:
@@ -95,6 +110,8 @@ enum UserRole {
         return AppColors.error;
       case UserRole.seller:
         return AppColors.warning;
+      case UserRole.deliveryDriver:
+        return AppColors.primary;
       case UserRole.client:
         return AppColors.primary;
       case UserRole.guest:
@@ -109,6 +126,8 @@ enum UserRole {
         return AppColors.error.withValues(alpha: 0.1);
       case UserRole.seller:
         return AppColors.warning.withValues(alpha: 0.1);
+      case UserRole.deliveryDriver:
+        return AppColors.primary.withValues(alpha: 0.1);
       case UserRole.client:
         return AppColors.primary.withValues(alpha: 0.1);
       case UserRole.guest:
@@ -123,6 +142,8 @@ enum UserRole {
         return 100;
       case UserRole.seller:
         return 50;
+      case UserRole.deliveryDriver:
+        return 5;
       case UserRole.client:
         return 10;
       case UserRole.guest:
@@ -135,6 +156,8 @@ enum UserRole {
 
   /// Vérifier si c'est un vendeur
   bool get isSeller => this == UserRole.seller;
+
+  bool get isDeliveryDriver => this == UserRole.deliveryDriver;
 
   /// Vérifier si c'est un client
   bool get isClient => this == UserRole.client;
@@ -187,16 +210,16 @@ enum UserRole {
           'read-order',
           'update-order',
         ];
+      case UserRole.deliveryDriver:
+        return [
+          'read-assigned-shipments',
+          'start-delivery',
+          'publish-delivery-location',
+        ];
       case UserRole.client:
-        return [
-          'read-product',
-          'create-order',
-          'read-order',
-        ];
+        return ['read-product', 'create-order', 'read-order'];
       case UserRole.guest:
-        return [
-          'read-product',
-        ];
+        return ['read-product'];
     }
   }
 

@@ -6,12 +6,13 @@
 // ============================================
 
 import 'package:dio/dio.dart';
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../models/legal_document_model.dart';
 
 class LegalApi {
-  final Dio _dio = ApiClient().dio;
+  final Dio _dio;
+
+  LegalApi({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
   // ============================================
   // DOCUMENTS LÉGAUX
@@ -20,19 +21,22 @@ class LegalApi {
   /// Récupérer tous les documents légaux
   Future<List<LegalDocumentModel>> getLegalDocuments() async {
     try {
-      final response = await _dio.get('/legal/documents');
+      final response = await _getDocumentEndpoint('/legal/documents');
 
-      if (response.statusCode == 200 && response.data['success'] == true) {
-        final data = response.data['data'];
-        if (data is List) {
-          return data
-              .whereType<Map<String, dynamic>>()
-              .map((json) => LegalDocumentModel.fromJson(json))
-              .toList();
-        }
+      final payload = _responsePayload(response.data);
+      if (response.statusCode != 200 || payload is! List) {
+        throw const FormatException(
+          'Réponse de la liste des documents légaux invalide.',
+        );
       }
 
-      return [];
+      return payload
+          .whereType<Map>()
+          .map(
+            (document) =>
+                LegalDocumentModel.fromJson(_stringKeyedMap(document)),
+          )
+          .toList(growable: false);
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -41,13 +45,11 @@ class LegalApi {
   /// Récupérer un document par son slug
   Future<LegalDocumentModel?> getDocumentBySlug(String slug) async {
     try {
-      final response = await _dio.get('/legal/documents/$slug');
+      final response = await _getDocumentEndpoint('/legal/documents/$slug');
 
-      if (response.statusCode == 200 && response.data['success'] == true) {
-        final data = response.data['data'];
-        if (data is Map<String, dynamic>) {
-          return LegalDocumentModel.fromJson(data);
-        }
+      final payload = _responsePayload(response.data);
+      if (response.statusCode == 200 && payload is Map) {
+        return LegalDocumentModel.fromJson(_stringKeyedMap(payload));
       }
 
       return null;
@@ -58,20 +60,48 @@ class LegalApi {
 
   /// Récupérer un document par son type
   Future<LegalDocumentModel?> getDocumentByType(String type) async {
+    return _findDocumentByType(await getLegalDocuments(), type);
+  }
+
+  Future<Response<dynamic>> _getDocumentEndpoint(String path) async {
     try {
-      final response = await _dio.get('/legal/documents/type/$type');
+      return await _dio.get(path);
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 404) rethrow;
 
-      if (response.statusCode == 200 && response.data['success'] == true) {
-        final data = response.data['data'];
-        if (data is Map<String, dynamic>) {
-          return LegalDocumentModel.fromJson(data);
-        }
-      }
-
-      return null;
-    } on DioException catch (e) {
-      throw _handleError(e);
+      final legacyPath = path.replaceFirst(
+        '/legal/documents',
+        '/legal/document',
+      );
+      return _dio.get(legacyPath);
     }
+  }
+
+  dynamic _responsePayload(dynamic responseData) {
+    if (responseData is! Map) return null;
+
+    final envelope = _stringKeyedMap(responseData);
+    if (envelope['success'] != true) return null;
+
+    dynamic payload = envelope['data'];
+    while (payload is Map && payload.containsKey('data')) {
+      payload = payload['data'];
+    }
+    return payload;
+  }
+
+  Map<String, dynamic> _stringKeyedMap(Map<dynamic, dynamic> value) {
+    return value.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  LegalDocumentModel? _findDocumentByType(
+    List<LegalDocumentModel> documents,
+    String type,
+  ) {
+    for (final document in documents) {
+      if (document.type == type) return document;
+    }
+    return null;
   }
 
   /// Récupérer les conditions d'utilisation
@@ -108,7 +138,9 @@ class LegalApi {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.sendTimeout:
-        return Exception('Connexion lente. Vérifiez votre réseau et réessayez.');
+        return Exception(
+          'Connexion lente. Vérifiez votre réseau et réessayez.',
+        );
 
       case DioExceptionType.connectionError:
         return Exception('Impossible de se connecter au serveur.');

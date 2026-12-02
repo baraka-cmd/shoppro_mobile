@@ -273,8 +273,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       body: _isLoading
           ? const ShimmerProductGrid(itemCount: 6)
           : _errorMessage != null
-              ? _buildErrorState()
-              : _buildContent(),
+          ? _buildErrorState()
+          : _buildContent(),
     );
   }
 
@@ -406,7 +406,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                       onTap: (p) {
                         Navigator.of(context).pushNamed(
                           AppRoutes.productDetail,
-                          arguments: {'product_id': p.id},
+                          arguments: {'product_id': p.id, 'product': p},
                         );
                       },
                     );
@@ -440,10 +440,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   }
 
   void _showFilters() {
-    showFilterSheet(
-      context: context,
-      currentFilters: _currentFilters,
-    ).then((filters) {
+    showFilterSheet(context: context, currentFilters: _currentFilters).then((
+      filters,
+    ) {
       if (filters != null) {
         setState(() {
           _currentFilters = filters;
@@ -564,9 +563,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                     _selectedSubcategoryId = 0;
                   });
                 },
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                ),
+                style: TextButton.styleFrom(foregroundColor: AppColors.primary),
                 child: const Text(
                   'EFFACER LES FILTRES',
                   style: TextStyle(

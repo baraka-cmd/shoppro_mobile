@@ -15,6 +15,7 @@ import '../../../orders/presentation/providers/order_provider.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../notifications/domain/entities/app_notification.dart';
 import '../../../addresses/presentation/providers/address_provider.dart';
+import '../../domain/entities/shipping_method_quote.dart';
 import '../widgets/address_selector.dart';
 import '../widgets/shipping_selector.dart';
 import '../widgets/payment_selector.dart';
@@ -29,41 +30,14 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   AddressData? _selectedAddress;
-  ShippingMethodData? _selectedShipping;
+  ShippingMethodQuote? _selectedShipping;
   PaymentMethodData? _selectedPayment;
   bool _isProcessing = false;
+  bool _isLoadingShippingQuotes = false;
+  String? _shippingQuoteError;
 
   List<AddressData> _addresses = const [];
-
-  final List<ShippingMethodData> _shippingMethods = const [
-    ShippingMethodData(
-      id: 1,
-      name: 'Livraison Standard',
-      code: 'standard',
-      cost: 2000,
-      minDays: 3,
-      maxDays: 7,
-      icon: Icons.local_shipping,
-    ),
-    ShippingMethodData(
-      id: 2,
-      name: 'Livraison Express',
-      code: 'express',
-      cost: 5000,
-      minDays: 1,
-      maxDays: 2,
-      icon: Icons.flash_on,
-    ),
-    ShippingMethodData(
-      id: 3,
-      name: 'Point Relais',
-      code: 'pickup',
-      cost: 1000,
-      minDays: 2,
-      maxDays: 5,
-      icon: Icons.store,
-    ),
-  ];
+  List<ShippingMethodQuote> _shippingMethods = const [];
 
   final List<PaymentMethodData> _paymentMethods = const [
     PaymentMethodData(
@@ -73,22 +47,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       description: 'Payez en espèces à la réception',
       icon: Icons.payments,
       color: AppColors.success,
-    ),
-    PaymentMethodData(
-      id: 2,
-      name: 'Mobile Money',
-      code: 'mobile_money',
-      description: 'MTN Mobile Money, Orange Money',
-      icon: Icons.phone_android,
-      color: AppColors.warning,
-    ),
-    PaymentMethodData(
-      id: 3,
-      name: 'Carte bancaire',
-      code: 'card',
-      description: 'Visa, Mastercard',
-      icon: Icons.credit_card,
-      color: AppColors.primary,
     ),
   ];
 
@@ -105,35 +63,96 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ============================================
 
   Future<void> _loadAddresses() async {
-  final addressProvider = context.read<AddressProvider>();
-  await addressProvider.loadAddresses();
+    final addressProvider = context.read<AddressProvider>();
+    await addressProvider.loadAddresses();
 
-  if (mounted) {
-    setState(() {
-      _addresses = addressProvider.addresses.map((a) {
-        return AddressData(
-          id: a.id,
-          fullName: a.fullName,
-          phone: a.phone,
-          addressLine1: a.addressLine1,
-          addressLine2: a.addressLine2,
-          city: a.city,
-          state: a.state,
-          country: a.country,
-          type: a.type,
-          isDefault: a.isDefault,
-        );
-      }).toList();
+    if (mounted) {
+      setState(() {
+        _addresses = addressProvider.addresses.map((a) {
+          return AddressData(
+            id: a.id,
+            fullName: a.fullName,
+            phone: a.phone,
+            addressLine1: a.addressLine1,
+            addressLine2: a.addressLine2,
+            city: a.city,
+            state: a.state,
+            country: a.country,
+            type: a.type,
+            isDefault: a.isDefault,
+          );
+        }).toList();
 
-      if (_selectedAddress == null && _addresses.isNotEmpty) {
-        _selectedAddress = _addresses.firstWhere(
-          (a) => a.isDefault,
-          orElse: () => _addresses.first,
-        );
-      }
-    });
+        if (_selectedAddress == null && _addresses.isNotEmpty) {
+          _selectedAddress = _addresses.firstWhere(
+            (a) => a.isDefault,
+            orElse: () => _addresses.first,
+          );
+        }
+      });
+      await _loadShippingQuotes();
+    }
   }
-}
+
+  Future<void> _loadShippingQuotes() async {
+    final address = _selectedAddress;
+    final cartProvider = context.read<CartProvider>();
+    final items = _buildQuoteItems(cartProvider);
+
+    if (address == null || items.isEmpty) {
+      setState(() {
+        _shippingMethods = const [];
+        _selectedShipping = null;
+        _shippingQuoteError = null;
+        _isLoadingShippingQuotes = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoadingShippingQuotes = true;
+      _shippingQuoteError = null;
+      _shippingMethods = const [];
+      _selectedShipping = null;
+    });
+
+    try {
+      final methods = await context.read<OrderProvider>().getShippingQuotes(
+        shippingAddressId: address.id,
+        items: items,
+      );
+      if (!mounted || _selectedAddress?.id != address.id) return;
+      if (methods.any((method) => method.quoteToken.isEmpty)) {
+        throw StateError('Le serveur a retourné un devis incomplet.');
+      }
+      setState(() {
+        _shippingMethods = methods;
+        _selectedShipping = methods.isEmpty ? null : methods.first;
+        _isLoadingShippingQuotes = false;
+        if (methods.isEmpty) {
+          _shippingQuoteError = 'Aucun mode de livraison disponible.';
+        }
+      });
+    } catch (error) {
+      if (!mounted || _selectedAddress?.id != address.id) return;
+      setState(() {
+        _isLoadingShippingQuotes = false;
+        _shippingQuoteError = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> _buildQuoteItems(CartProvider cartProvider) {
+    return cartProvider.cart.activeItems
+        .map(
+          (item) => <String, dynamic>{
+            'product_id': item.productId,
+            'quantity': item.quantity,
+            'variant_id': item.variantId,
+          },
+        )
+        .toList(growable: false);
+  }
   // ============================================
   // BUILD
   // ============================================
@@ -180,11 +199,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 setState(() {
                   _selectedAddress = address;
                 });
+                _loadShippingQuotes();
               },
               onAddAddress: () {
-                Navigator.of(context)
-                    .pushNamed(AppRoutes.addressForm)
-                    .then((result) {
+                Navigator.of(context).pushNamed(AppRoutes.addressForm).then((
+                  result,
+                ) {
                   if (result == true && mounted) {
                     _loadAddresses();
                   }
@@ -199,15 +219,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             // ============================================
             // LIVRAISON
             // ============================================
-            ShippingSelector(
-              methods: _shippingMethods,
-              selectedMethod: _selectedShipping,
-              onMethodSelected: (method) {
-                setState(() {
-                  _selectedShipping = method;
-                });
-              },
-            ),
+            if (_isLoadingShippingQuotes)
+              const Center(child: CircularProgressIndicator())
+            else if (_shippingQuoteError != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _shippingQuoteError!,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: AppColors.error,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _loadShippingQuotes,
+                    child: const Text('Recalculer le devis'),
+                  ),
+                ],
+              )
+            else
+              ShippingSelector(
+                methods: _shippingMethods,
+                selectedMethod: _selectedShipping,
+                onMethodSelected: (method) {
+                  setState(() {
+                    _selectedShipping = method;
+                  });
+                },
+              ),
 
             const SizedBox(height: 20),
             const Divider(height: 1),
@@ -233,7 +274,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             // ============================================
             // RÉSUMÉ
             // ============================================
-            CartSummary(cart: cartProvider.cart),
+            CartSummary(
+              cart: cartProvider.cart,
+              shippingQuote: _selectedShipping,
+              requireServerQuote: true,
+            ),
 
             const SizedBox(height: 100),
           ],
@@ -260,8 +305,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'TOTAL',
+                    Text(
+                      _selectedShipping == null ? 'TOTAL APRÈS DEVIS' : 'TOTAL',
                       style: TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 10,
@@ -270,7 +315,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ),
                     Text(
-                      cartProvider.cart.formattedTotal,
+                      _selectedShipping?.formattedTotal ?? '—',
                       style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 16,
@@ -278,11 +323,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         color: AppColors.primary,
                       ),
                     ),
+                    if (_selectedShipping == null)
+                      const Text(
+                        'Devis serveur requis',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 9,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                   ],
                 ),
               ),
               ElevatedButton(
-                onPressed: _isProcessing
+                onPressed:
+                    _isProcessing ||
+                        _selectedShipping == null ||
+                        _selectedShipping!.quoteToken.isEmpty
                     ? null
                     : () => _showConfirmationDialog(cartProvider),
                 style: ElevatedButton.styleFrom(
@@ -329,6 +386,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ============================================
 
   void _showConfirmationDialog(CartProvider cartProvider) {
+    final quote = _selectedShipping;
+
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -360,7 +419,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               const SizedBox(height: 5),
               Text(
-                'Total : ${cartProvider.cart.formattedTotal}',
+                'Total confirmé : ${quote?.formattedTotal ?? 'À calculer'}',
                 style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 16,
@@ -368,9 +427,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   color: AppColors.primary,
                 ),
               ),
+              if (quote != null) ...[
+                const SizedBox(height: 5),
+                ...quote.groups.map(
+                  (group) => Text(
+                    '${group.label} : ${quote.formatAmount(group.shippingFee)}',
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  quote.pricingNote,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
               const SizedBox(height: 5),
               Text(
-                'Livraison : ${_selectedShipping?.name ?? 'Non sélectionnée'}',
+                'Livraison : ${quote?.name ?? 'Non sélectionnée'}',
                 style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 12,
@@ -430,7 +511,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (_selectedShipping == null) {
-      _showError('Veuillez sélectionner un mode de livraison');
+      _showError('Un devis de livraison doit être calculé avant la commande.');
+      return;
+    }
+    if (_selectedShipping!.quoteToken.isEmpty) {
+      _showError('Le devis de livraison est invalide. Recalculez-le.');
+      await _loadShippingQuotes();
       return;
     }
 
@@ -455,13 +541,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // CONSTRUIRE LA LISTE DES ITEMS POUR L'API
       // ============================================
       // Format attendu par Laravel : [{ product_id, quantity, variant_id? }]
-      final items = cartProvider.cart.activeItems.map((cartItem) {
-        return <String, dynamic>{
-          'product_id': cartItem.productId,
-          'quantity': cartItem.quantity,
-          'variant_id': null, // TODO: ajouter productVariantId à CartItem
-        };
-      }).toList();
+      final items = _buildQuoteItems(cartProvider);
 
       // ============================================
       // CRÉER LA COMMANDE CÔTÉ SERVEUR
@@ -472,7 +552,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         billingAddressId: _selectedAddress!.id,
         shippingMethod: _selectedShipping!.code,
         paymentMethod: _selectedPayment!.code,
-        couponCode: cartProvider.cart.couponCode,
+        quoteToken: _selectedShipping!.quoteToken,
       );
 
       if (!mounted) return;
@@ -506,18 +586,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         // NAVIGUER VERS LE PAIEMENT
         // ============================================
         if (mounted) {
-          Navigator.of(context).pushNamed(
-            AppRoutes.payment,
-            arguments: {'order': order},
-          );
+          Navigator.of(
+            context,
+          ).pushNamed(AppRoutes.payment, arguments: {'order': order});
         }
       } else {
         _showError(orderProvider.errorMessage ?? 'Erreur lors de la commande');
+        await _loadShippingQuotes();
       }
     } catch (e) {
-      setState(() {
-        _isProcessing = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+        });
+      }
       _showError(e.toString());
     }
   }

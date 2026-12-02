@@ -568,6 +568,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       quantity: 1,
       maxQuantity: favorite.stock > 0 ? favorite.stock : 99,
       stock: favorite.stock,
+      seller: favorite.seller,
+      sellerIdentityKnown: favorite.sellerIdentityKnown,
     );
 
     final success = await cartProvider.addItem(cartItem);

@@ -95,7 +95,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ),
       body: Consumer<OrderProvider>(
         builder: (context, provider, child) {
-          if (provider.isLoading) {
+          if (provider.isEmpty &&
+              (provider.isLoading || provider.status == OrderStatus.initial)) {
             return const Center(
               child: CircularProgressIndicator(
                 color: AppColors.primary,

@@ -108,11 +108,13 @@ class User {
   bool get isAdmin => roles.contains('admin');
   bool get isSeller => roles.contains('seller');
   bool get isClient => roles.contains('client');
+  bool get isDeliveryDriver => roles.contains('delivery_driver');
 
   /// Nom du rôle principal pour l'affichage
   String get roleName {
     if (isAdmin) return 'Administrateur';
     if (isSeller) return 'Vendeur';
+    if (isDeliveryDriver) return 'Livreur';
     if (isClient) return 'Client';
     return 'Invité';
   }

@@ -9,7 +9,10 @@ class ApiConstants {
   // 🖥️ URL de base de l'API
   // ⚠️ Pour émulateur Android, utilisez 10.0.2.2 au lieu de localhost
   // ⚠️ Pour appareil physique, utilisez l'IP de votre machine
-  static const String baseUrl = 'http://127.0.0.1:8001/api/v1';
+  static const String baseUrl = String.fromEnvironment(
+    'SHOPPRO_API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8001/api/v1',
+  );
 
   // ⏱️ Timeouts
   static const int connectionTimeout = 30000; // 30 secondes
@@ -62,6 +65,13 @@ class ApiConstants {
   static const String brandProducts = '/brands/';
 
   // ============================================
+  // 🏪 BOUTIQUES PUBLIQUES
+  // ============================================
+  static const String stores = '/stores';
+  static const String storeDetails = '/stores/';
+  static const String storeProducts = '/stores/';
+
+  // ============================================
   // 👑 ADMIN - CATÉGORIES
   // ============================================
   static const String adminCategories = '/admin/categories';
@@ -75,6 +85,4 @@ class ApiConstants {
   // 👑 ADMIN - PRODUITS
   // ============================================
   static const String adminProducts = '/admin/products';
-
-  
 }

@@ -13,6 +13,7 @@ import '../../../../routes/app_routes.dart';
 import '../../../products/presentation/providers/product_provider.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../notifications/domain/entities/app_notification.dart';
+import '../../domain/entities/cart_seller_group.dart';
 import '../providers/cart_provider.dart';
 import '../widgets/cart_item_widget.dart';
 import '../widgets/cart_summary.dart';
@@ -179,10 +180,13 @@ class _CartScreenState extends State<CartScreen> {
             // ============================================
             // LIVRAISON GRATUITE
             // ============================================
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: FreeShippingProgress(cart: provider.cart),
-            ),
+            if (provider.cart.requiresShippingQuote)
+              _buildMarketplaceDeliveryNotice()
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: FreeShippingProgress(cart: provider.cart),
+              ),
 
             const SizedBox(height: 15),
 
@@ -205,24 +209,9 @@ class _CartScreenState extends State<CartScreen> {
 
             const SizedBox(height: 10),
 
-            ...provider.cart.activeItems.map((item) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-                child: CartItemWidget(
-                  item: item,
-                  onIncrement: () => provider.incrementQuantity(item.id),
-                  onDecrement: () => provider.decrementQuantity(item.id),
-                  onRemove: () => _handleRemoveItem(provider, item.id),
-                  onSaveForLater: () => provider.saveForLater(item.id),
-                  onTap: () {
-                    Navigator.of(context).pushNamed(
-                      AppRoutes.productDetail,
-                      arguments: {'product_id': item.productId},
-                    );
-                  },
-                ),
-              );
-            }),
+            ...provider.cart.sellerGroups.map(
+              (group) => _buildSellerGroup(group, provider),
+            ),
 
             // ============================================
             // SAUVEGARDÉS POUR PLUS TARD
@@ -347,6 +336,145 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
+  Widget _buildMarketplaceDeliveryNotice() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
+        ),
+        child: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.local_shipping_outlined,
+              size: 19,
+              color: AppColors.primary,
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Cette commande peut arriver en plusieurs colis. Les frais de livraison restent à confirmer et ne sont pas détaillés par boutique.',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 11,
+                  height: 1.4,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSellerGroup(CartSellerGroup group, CartProvider provider) {
+    final seller = group.seller;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 5),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.borderColor.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  group.sellerIdentityKnown
+                      ? Icons.storefront_outlined
+                      : Icons.store_mall_directory_outlined,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              group.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (seller?.isVerified == true) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.verified,
+                              size: 14,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        '${group.items.length} article${group.items.length > 1 ? 's' : ''}',
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  group.formattedSubtotal(provider.cart.currency),
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        ...group.items.map(
+          (item) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+            child: CartItemWidget(
+              item: item,
+              onIncrement: () => provider.incrementQuantity(item.id),
+              onDecrement: () => provider.decrementQuantity(item.id),
+              onRemove: () => _handleRemoveItem(provider, item.id),
+              onSaveForLater: () => provider.saveForLater(item.id),
+              onTap: () {
+                Navigator.of(context).pushNamed(
+                  AppRoutes.productDetail,
+                  arguments: {'product_id': item.productId},
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   // ============================================
   // SUPPRESSION AVEC ANNULATION
   // ============================================
@@ -406,11 +534,13 @@ class _CartScreenState extends State<CartScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'TOTAL',
+                  Text(
+                    provider.cart.requiresShippingQuote
+                        ? 'TOTAL HORS LIVRAISON'
+                        : 'TOTAL',
                     style: TextStyle(
                       fontFamily: 'Poppins',
-                      fontSize: 10,
+                      fontSize: 9,
                       fontWeight: FontWeight.w500,
                       color: AppColors.textSecondary,
                     ),

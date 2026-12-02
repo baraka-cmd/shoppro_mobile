@@ -11,6 +11,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../driver/presentation/pages/driver_dashboard_screen.dart';
 
 class RoleDashboard extends StatelessWidget {
   final Widget? clientDashboard;
@@ -36,6 +37,8 @@ class RoleDashboard extends StatelessWidget {
         return adminDashboard ?? const AdminDashboard();
       case UserRole.seller:
         return sellerDashboard ?? const SellerDashboard();
+      case UserRole.deliveryDriver:
+        return const DriverDashboardScreen();
       case UserRole.client:
         return clientDashboard ?? const ClientDashboard();
       case UserRole.guest:
@@ -102,28 +105,32 @@ class AdminDashboard extends StatelessWidget {
                   label: 'Produits',
                   value: '250',
                   color: AppColors.primary,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminProducts),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.adminProducts),
                 ),
                 _buildStatCard(
                   icon: Icons.receipt_long_outlined,
                   label: 'Commandes',
                   value: '1 250',
                   color: AppColors.warning,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminOrders),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.adminOrders),
                 ),
                 _buildStatCard(
                   icon: Icons.people_outline,
                   label: 'Utilisateurs',
                   value: '3 500',
                   color: AppColors.success,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminUsers),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.adminUsers),
                 ),
                 _buildStatCard(
                   icon: Icons.payments_outlined,
                   label: 'Revenus',
                   value: '15M FCFA',
                   color: AppColors.error,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminStats),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.adminStats),
                 ),
               ],
             ),
@@ -149,7 +156,9 @@ class AdminDashboard extends StatelessWidget {
                     icon: Icons.add,
                     label: 'Ajouter produit',
                     color: AppColors.primary,
-                    onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminProductForm),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.adminProductForm),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -158,7 +167,8 @@ class AdminDashboard extends StatelessWidget {
                     icon: Icons.people_outline,
                     label: 'Utilisateurs',
                     color: AppColors.warning,
-                    onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminUsers),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.adminUsers),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -167,7 +177,9 @@ class AdminDashboard extends StatelessWidget {
                     icon: Icons.settings_outlined,
                     label: 'Paramètres',
                     color: AppColors.success,
-                    onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminSettings),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.adminSettings),
                   ),
                 ),
               ],
@@ -220,7 +232,9 @@ class AdminDashboard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderColor.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: AppColors.borderColor.withValues(alpha: 0.5),
+          ),
           boxShadow: AppColors.softShadow,
         ),
         child: Column(
@@ -398,14 +412,16 @@ class SellerDashboard extends StatelessWidget {
                   label: 'Mes Produits',
                   value: '85',
                   color: AppColors.warning,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.sellerProducts),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.sellerProducts),
                 ),
                 _buildStatCard(
                   icon: Icons.receipt_long_outlined,
                   label: 'Commandes',
                   value: '450',
                   color: AppColors.primary,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.sellerOrders),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.sellerOrders),
                 ),
                 _buildStatCard(
                   icon: Icons.star_outline,
@@ -418,7 +434,8 @@ class SellerDashboard extends StatelessWidget {
                   label: 'Revenus',
                   value: '5M FCFA',
                   color: AppColors.success,
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.sellerStats),
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.sellerStats),
                 ),
               ],
             ),
@@ -457,7 +474,9 @@ class SellerDashboard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderColor.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: AppColors.borderColor.withValues(alpha: 0.5),
+          ),
           boxShadow: AppColors.softShadow,
         ),
         child: Column(
@@ -757,7 +776,10 @@ class GuestDashboard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 30,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),

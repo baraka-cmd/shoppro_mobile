@@ -22,13 +22,7 @@ import '../../data/repositories/auth_repository_impl.dart';
 // ENUM D'ÉTAT
 // ============================================
 
-enum AuthStatus {
-  initial,
-  loading,
-  authenticated,
-  unauthenticated,
-  error,
-}
+enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
 
 // ============================================
 // PROVIDER PRINCIPAL
@@ -38,7 +32,7 @@ class AuthProvider extends ChangeNotifier {
   final AuthRepository _authRepository;
 
   AuthProvider({AuthRepository? authRepository})
-      : _authRepository = authRepository ?? AuthRepositoryImpl();
+    : _authRepository = authRepository ?? AuthRepositoryImpl();
 
   // ============================================
   // ÉTAT
@@ -61,28 +55,30 @@ class AuthProvider extends ChangeNotifier {
   bool get isAdmin => _user?.isAdmin ?? false;
   bool get isSeller => _user?.isSeller ?? false;
   bool get isClient => _user?.isClient ?? false;
+  bool get isDeliveryDriver => _user?.isDeliveryDriver ?? false;
 
   // ============================================
-// GETTERS DE STATUT (simplifié)
-// ============================================
+  // GETTERS DE STATUT (simplifié)
+  // ============================================
 
-/// Vrai si le compte est actif.
-bool get isActiveUser => true; // Par défaut actif (à adapter si User a un statut)
+  /// Vrai si le compte est actif.
+  bool get isActiveUser =>
+      true; // Par défaut actif (à adapter si User a un statut)
 
-/// Vrai si le compte est banni.
-bool get isBanned => false; // Par défaut non banni
+  /// Vrai si le compte est banni.
+  bool get isBanned => false; // Par défaut non banni
 
-/// Vrai si le compte est suspendu.
-bool get isSuspended => false; // Par défaut non suspendu
+  /// Vrai si le compte est suspendu.
+  bool get isSuspended => false; // Par défaut non suspendu
 
-/// Peut accéder aux routes admin ?
-bool canAccessAdmin() => isAdmin;
+  /// Peut accéder aux routes admin ?
+  bool canAccessAdmin() => isAdmin;
 
-/// Peut accéder aux routes vendeur ?
-bool canAccessSeller() => (isSeller || isAdmin);
+  /// Peut accéder aux routes vendeur ?
+  bool canAccessSeller() => (isSeller || isAdmin);
 
-/// Peut accéder aux routes client ?
-bool canAccessClient() => isAuthenticated;
+  /// Peut accéder aux routes client ?
+  bool canAccessClient() => isAuthenticated;
 
   // ============================================
   // NOM DU RÔLE
@@ -92,6 +88,7 @@ bool canAccessClient() => isAuthenticated;
   String get roleName {
     if (isAdmin) return 'Administrateur';
     if (isSeller) return 'Vendeur';
+    if (isDeliveryDriver) return 'Livreur';
     if (isClient) return 'Client';
     return 'Invité';
   }
@@ -103,7 +100,8 @@ bool canAccessClient() => isAuthenticated;
   /// Retourne la route de redirection selon le rôle et le statut.
   ///
   /// Priorité : Non authentifié → Login, Banni/Suspendu → Login,
-  /// Admin → /admin/dashboard, Vendeur → /seller/dashboard, Client → /home.
+  /// Admin → /admin/dashboard, Vendeur → /seller/dashboard,
+  /// Livreur → /driver/dashboard, Client → /home.
   String getRedirectRoute() {
     // 1. Vérifier l'authentification
     if (!isAuthenticated) {
@@ -138,6 +136,11 @@ bool canAccessClient() => isAuthenticated;
       return AppRoutes.sellerDashboard;
     }
 
+    if (isDeliveryDriver) {
+      debugPrint('🚚 AuthProvider: Livreur → /driver/dashboard');
+      return AppRoutes.driverDashboard;
+    }
+
     if (isClient) {
       debugPrint('🟢 AuthProvider: Client → /home');
       return AppRoutes.home;
@@ -161,14 +164,14 @@ bool canAccessClient() => isAuthenticated;
     debugPrint('🔄 AuthProvider: Initialisation...');
 
     try {
-      final isLoggedIn = await _authRepository
-          .isLoggedIn()
-          .timeout(const Duration(seconds: 5));
+      final isLoggedIn = await _authRepository.isLoggedIn().timeout(
+        const Duration(seconds: 5),
+      );
 
       if (isLoggedIn) {
-        final storedUser = await _authRepository
-            .getStoredUser()
-            .timeout(const Duration(seconds: 5));
+        final storedUser = await _authRepository.getStoredUser().timeout(
+          const Duration(seconds: 5),
+        );
 
         if (storedUser != null) {
           _user = storedUser;

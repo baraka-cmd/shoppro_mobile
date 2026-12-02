@@ -5,16 +5,23 @@
 // upsert, archivage et synchronisation.
 // ============================================
 
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../../domain/entities/app_notification.dart';
 import '../../domain/repositories/notification_repository.dart';
 import '../models/app_notification_model.dart';
+import '../sources/notification_api.dart';
 import '../sources/notification_local_data_source.dart';
 
 class NotificationRepositoryImpl implements NotificationRepository {
   final NotificationLocalDataSource _localDataSource;
+  final NotificationApi _api;
 
-  NotificationRepositoryImpl({NotificationLocalDataSource? localDataSource})
-      : _localDataSource = localDataSource ?? NotificationLocalDataSource();
+  NotificationRepositoryImpl({
+    NotificationLocalDataSource? localDataSource,
+    NotificationApi? api,
+  }) : _localDataSource = localDataSource ?? NotificationLocalDataSource(),
+       _api = api ?? NotificationApi();
 
   // ============================================
   // LECTURE
@@ -22,9 +29,17 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> getNotifications() async {
-    final notifications = await _localDataSource.getNotifications();
-    notifications.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return notifications;
+    try {
+      return await syncWithBackend();
+    } on DioException catch (error) {
+      final cached = await _localDataSource.getNotifications();
+      if (cached.isEmpty) rethrow;
+      debugPrint(
+        '⚠️ Notifications API indisponible, cache local utilisé: $error',
+      );
+      cached.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return cached;
+    }
   }
 
   @override
@@ -70,7 +85,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<int> getUnreadCount() async {
-    return await _localDataSource.getUnreadCount();
+    final notifications = await getNotifications();
+    return notifications.where((n) => !n.isRead && !n.isArchived).length;
   }
 
   @override
@@ -85,18 +101,19 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> addNotification(
-      AppNotification notification) async {
+    AppNotification notification,
+  ) async {
     return await upsertNotification(notification);
   }
 
   @override
   Future<List<AppNotification>> addNotifications(
-      List<AppNotification> newNotifications) async {
+    List<AppNotification> newNotifications,
+  ) async {
     var notifications = await getNotifications();
 
     for (final notification in newNotifications) {
-      final index =
-          notifications.indexWhere((n) => n.id == notification.id);
+      final index = notifications.indexWhere((n) => n.id == notification.id);
       if (index >= 0) {
         notifications[index] = notification;
       } else {
@@ -110,7 +127,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> upsertNotification(
-      AppNotification notification) async {
+    AppNotification notification,
+  ) async {
     final notifications = await getNotifications();
     final index = notifications.indexWhere((n) => n.id == notification.id);
 
@@ -134,6 +152,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
     final index = notifications.indexWhere((n) => n.id == notificationId);
 
     if (index >= 0) {
+      if (notifications[index].isServerNotification) {
+        await _api.markAsRead(notificationId);
+      }
       notifications[index] = notifications[index].markAsRead();
       await _localDataSource.saveNotifications(notifications);
     }
@@ -147,6 +168,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
     final index = notifications.indexWhere((n) => n.id == notificationId);
 
     if (index >= 0) {
+      if (notifications[index].isServerNotification) {
+        await _api.markAsUnread(notificationId);
+      }
       notifications[index] = notifications[index].markAsUnread();
       await _localDataSource.saveNotifications(notifications);
     }
@@ -157,6 +181,11 @@ class NotificationRepositoryImpl implements NotificationRepository {
   @override
   Future<void> markAllAsRead() async {
     final notifications = await getNotifications();
+    if (notifications.any(
+      (notification) => notification.isServerNotification,
+    )) {
+      await _api.markAllAsRead();
+    }
 
     for (int i = 0; i < notifications.length; i++) {
       if (!notifications[i].isRead) {
@@ -169,8 +198,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> markMultipleAsRead(
-      List<int> notificationIds) async {
+    List<int> notificationIds,
+  ) async {
     final notifications = await getNotifications();
+    for (final notification in notifications) {
+      if (notificationIds.contains(notification.id) &&
+          notification.isServerNotification) {
+        await _api.markAsRead(notification.id);
+      }
+    }
 
     for (int i = 0; i < notifications.length; i++) {
       if (notificationIds.contains(notifications[i].id)) {
@@ -201,7 +237,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> unarchiveNotification(
-      int notificationId) async {
+    int notificationId,
+  ) async {
     final notifications = await getNotifications();
     final index = notifications.indexWhere((n) => n.id == notificationId);
 
@@ -232,7 +269,13 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> removeNotification(int notificationId) async {
-    final notifications = await getNotifications();
+    final notifications = await _localDataSource.getNotifications();
+    final index = notifications.indexWhere(
+      (entry) => entry.id == notificationId,
+    );
+    if (index >= 0 && notifications[index].isServerNotification) {
+      await _api.remove(notificationId);
+    }
     notifications.removeWhere((n) => n.id == notificationId);
     await _localDataSource.saveNotifications(notifications);
     return notifications;
@@ -240,8 +283,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> removeNotifications(
-      List<int> notificationIds) async {
-    final notifications = await getNotifications();
+    List<int> notificationIds,
+  ) async {
+    final notifications = await _localDataSource.getNotifications();
+    for (final notification in notifications) {
+      if (notificationIds.contains(notification.id) &&
+          notification.isServerNotification) {
+        await _api.remove(notification.id);
+      }
+    }
     notifications.removeWhere((n) => notificationIds.contains(n.id));
     await _localDataSource.saveNotifications(notifications);
     return notifications;
@@ -249,6 +299,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<void> clearAllNotifications() async {
+    await _api.clearAll();
     await _localDataSource.clearNotifications();
   }
 
@@ -263,8 +314,32 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> syncWithBackend() async {
-    // TODO: Synchroniser avec l'API Laravel (upsert)
-    return await getNotifications();
+    final local = await _localDataSource.getNotifications();
+    final previousServerById = {
+      for (final notification in local)
+        if (notification.isServerNotification) notification.id: notification,
+    };
+    final serverNotifications = (await _api.getNotifications())
+        .map((notification) {
+          final previous = previousServerById[notification.id];
+          return previous == null
+              ? notification
+              : notification.copyWith(isArchived: previous.isArchived);
+        })
+        .toList(growable: false);
+    final serverIds = serverNotifications.map((n) => n.id).toSet();
+    final localOnly = local.where(
+      (notification) =>
+          !notification.isServerNotification &&
+          !serverIds.contains(notification.id),
+    );
+    final notifications = <AppNotification>[
+      ...serverNotifications,
+      ...localOnly,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    await _localDataSource.saveNotifications(notifications);
+    return notifications;
   }
 
   @override
@@ -283,6 +358,20 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<List<AppNotification>> restoreNotificationsSnapshot() async {
+    final snapshot = await _localDataSource.getNotificationsSnapshot();
+    if (snapshot == null) return [];
+
+    final current = await _localDataSource.getNotifications();
+    final currentServerIds = current
+        .where((notification) => notification.isServerNotification)
+        .map((notification) => notification.id)
+        .toSet();
+    for (final notification in snapshot) {
+      if (notification.isServerNotification &&
+          !currentServerIds.contains(notification.id)) {
+        await _api.restore(notification.id);
+      }
+    }
     return await _localDataSource.restoreNotificationsSnapshot() ?? [];
   }
 

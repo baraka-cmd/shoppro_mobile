@@ -8,6 +8,20 @@ import '../features/auth/presentation/providers/auth_provider.dart';
 import 'app_routes.dart';
 
 class RoleRouteGuard {
+  static Route<dynamic> deliveryDriverRoute({
+    required RouteSettings settings,
+    required Widget page,
+  }) {
+    return PageRouteBuilder(
+      settings: settings,
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          _DeliveryDriverRouteGate(page: page),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+      transitionDuration: const Duration(milliseconds: 300),
+    );
+  }
+
   // ============================================
   // NAVIGATION PROTÉGÉE
   // ============================================
@@ -100,26 +114,17 @@ class RoleRouteGuard {
 
   /// Vérifier l'accès admin
   static Future<bool> checkAdminAccess(BuildContext context) async {
-    return await checkAccess(
-      context: context,
-      requiredRole: UserRole.admin,
-    );
+    return await checkAccess(context: context, requiredRole: UserRole.admin);
   }
 
   /// Vérifier l'accès vendeur
   static Future<bool> checkSellerAccess(BuildContext context) async {
-    return await checkAccess(
-      context: context,
-      requiredRole: UserRole.seller,
-    );
+    return await checkAccess(context: context, requiredRole: UserRole.seller);
   }
 
   /// Vérifier l'accès client
   static Future<bool> checkClientAccess(BuildContext context) async {
-    return await checkAccess(
-      context: context,
-      requiredRole: UserRole.client,
-    );
+    return await checkAccess(context: context, requiredRole: UserRole.client);
   }
 
   // ============================================
@@ -137,16 +142,11 @@ class RoleRouteGuard {
       settings: settings,
       pageBuilder: (context, animation, secondaryAnimation) {
         return FutureBuilder<bool>(
-          future: checkAccess(
-            context: context,
-            requiredRole: requiredRole,
-          ),
+          future: checkAccess(context: context, requiredRole: requiredRole),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Scaffold(
-                body: Center(
-                  child: CircularProgressIndicator(),
-                ),
+                body: Center(child: CircularProgressIndicator()),
               );
             }
 
@@ -161,9 +161,7 @@ class RoleRouteGuard {
               }
             });
 
-            return const Scaffold(
-              body: SizedBox.shrink(),
-            );
+            return const Scaffold(body: SizedBox.shrink());
           },
         );
       },
@@ -235,6 +233,9 @@ class RoleRouteGuard {
       case UserRole.seller:
         Navigator.of(context).pushReplacementNamed(AppRoutes.sellerDashboard);
         break;
+      case UserRole.deliveryDriver:
+        Navigator.of(context).pushReplacementNamed(AppRoutes.driverDashboard);
+        break;
       case UserRole.client:
         Navigator.of(context).pushReplacementNamed(AppRoutes.home);
         break;
@@ -255,6 +256,9 @@ class RoleRouteGuard {
         break;
       case UserRole.seller:
         Navigator.of(context).pushReplacementNamed(AppRoutes.sellerDashboard);
+        break;
+      case UserRole.deliveryDriver:
+        Navigator.of(context).pushReplacementNamed(AppRoutes.driverDashboard);
         break;
       default:
         Navigator.of(context).pushReplacementNamed(AppRoutes.home);
@@ -296,7 +300,9 @@ class RoleRouteGuard {
   /// Vérifier si l'utilisateur est client
   static bool isClient(BuildContext context) {
     final role = getCurrentRole(context);
-    return role == UserRole.client || role == UserRole.seller || role == UserRole.admin;
+    return role == UserRole.client ||
+        role == UserRole.seller ||
+        role == UserRole.admin;
   }
 
   /// Afficher un message d'accès refusé
@@ -305,10 +311,7 @@ class RoleRouteGuard {
       const SnackBar(
         content: Text(
           'Accès refusé. Vous n\'avez pas les droits nécessaires.',
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 13,
-          ),
+          style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
         ),
         backgroundColor: Colors.red,
         behavior: SnackBarBehavior.floating,
@@ -322,5 +325,44 @@ class RoleRouteGuard {
   static void _redirectToHome(BuildContext context) {
     showAccessDenied(context);
     Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+  }
+}
+
+class _DeliveryDriverRouteGate extends StatefulWidget {
+  final Widget page;
+
+  const _DeliveryDriverRouteGate({required this.page});
+
+  @override
+  State<_DeliveryDriverRouteGate> createState() =>
+      _DeliveryDriverRouteGateState();
+}
+
+class _DeliveryDriverRouteGateState extends State<_DeliveryDriverRouteGate> {
+  bool _redirectScheduled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
+    final user = authProvider.user;
+    if (authProvider.isAuthenticated &&
+        user != null &&
+        user.canAccess &&
+        user.isDeliveryDriver) {
+      return widget.page;
+    }
+
+    if (!_redirectScheduled) {
+      _redirectScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(context).pushReplacementNamed(
+            authProvider.isAuthenticated ? AppRoutes.home : AppRoutes.login,
+          );
+        }
+      });
+    }
+
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }

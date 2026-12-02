@@ -16,9 +16,18 @@ class ApiClient {
 
   // Callback pour gérer la déconnexion automatique
   VoidCallback? onUnauthorized;
+  Future<bool>? _refreshFuture;
 
   /// Initialiser le client HTTP
   void init() {
+    final apiUri = Uri.tryParse(ApiConstants.baseUrl);
+    if (apiUri == null || !apiUri.hasAuthority) {
+      throw StateError('L’URL de l’API ShopPro est invalide.');
+    }
+    if (!kDebugMode && apiUri.scheme != 'https') {
+      throw StateError('Une URL HTTPS est obligatoire hors mode debug.');
+    }
+
     dio = Dio(
       BaseOptions(
         baseUrl: ApiConstants.baseUrl,
@@ -68,6 +77,11 @@ class ApiClient {
   ) async {
     // Gérer les erreurs 401 (non autorisé)
     if (error.response?.statusCode == 401) {
+      if (error.requestOptions.extra['authRefreshRetry'] == true) {
+        await _handleUnauthorized();
+        return handler.next(error);
+      }
+
       final refreshed = await _refreshToken();
 
       if (refreshed) {
@@ -78,14 +92,20 @@ class ApiClient {
             options: Options(
               method: error.requestOptions.method,
               headers: await _getHeadersWithToken(),
+              extra: {...error.requestOptions.extra, 'authRefreshRetry': true},
             ),
             data: error.requestOptions.data,
             queryParameters: error.requestOptions.queryParameters,
           );
           return handler.resolve(response);
-        } catch (e) {
-          // Échec de la nouvelle tentative
-          await _handleUnauthorized();
+        } catch (retryError) {
+          final dioError = retryError is DioException
+              ? retryError
+              : DioException(
+                  requestOptions: error.requestOptions,
+                  error: retryError,
+                );
+          return handler.next(dioError);
         }
       } else {
         // Impossible de rafraîchir le token
@@ -123,7 +143,22 @@ class ApiClient {
   }
 
   /// Rafraîchir le token expiré
-  Future<bool> _refreshToken() async {
+  Future<bool> _refreshToken() {
+    final inFlight = _refreshFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final refreshFuture = _performTokenRefresh();
+    _refreshFuture = refreshFuture;
+    return refreshFuture.whenComplete(() {
+      if (identical(_refreshFuture, refreshFuture)) {
+        _refreshFuture = null;
+      }
+    });
+  }
+
+  Future<bool> _performTokenRefresh() async {
     try {
       final refreshToken = await _tokenService.getRefreshToken();
 
@@ -131,24 +166,44 @@ class ApiClient {
         return false;
       }
 
-      // Appeler l'endpoint de refresh (à créer dans Laravel)
-      final response = await dio.post(
+      // Use a separate client so a rejected refresh token cannot recurse.
+      final refreshDio = Dio(
+        BaseOptions(
+          baseUrl: ApiConstants.baseUrl,
+          connectTimeout: const Duration(
+            seconds: ApiConstants.connectionTimeout,
+          ),
+          receiveTimeout: const Duration(seconds: ApiConstants.receiveTimeout),
+          sendTimeout: const Duration(seconds: ApiConstants.sendTimeout),
+          headers: const {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+        ),
+      );
+      final response = await refreshDio.post(
         ApiConstants.refreshToken,
-        data: {
-          'refresh_token': refreshToken,
-        },
+        data: {'refresh_token': refreshToken},
       );
 
-      if (response.statusCode == 200 && response.data != null) {
+      if (response.statusCode == 200 && response.data is Map) {
         final data = response.data['data'];
-        final newToken = data['token'] as String?;
+        if (data is! Map) {
+          return false;
+        }
+        final newToken = data['token'];
 
-        if (newToken != null) {
+        if (newToken is String && newToken.isNotEmpty) {
           await _tokenService.saveAccessToken(newToken);
+
+          final newRefreshToken = data['refresh_token'];
+          if (newRefreshToken is String && newRefreshToken.isNotEmpty) {
+            await _tokenService.saveRefreshToken(newRefreshToken);
+          }
 
           // Sauvegarder aussi la date d'expiration si fournie
           if (data['expires_at'] != null) {
-            final expiresAt = DateTime.tryParse(data['expires_at']);
+            final expiresAt = DateTime.tryParse(data['expires_at'].toString());
             if (expiresAt != null) {
               await _tokenService.saveExpiryDate(expiresAt);
             }

@@ -9,13 +9,18 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../domain/entities/cart.dart';
+import '../../../orders/domain/entities/shipping_method_quote.dart';
 
 class CartSummary extends StatelessWidget {
   final Cart cart;
+  final ShippingMethodQuote? shippingQuote;
+  final bool requireServerQuote;
 
   const CartSummary({
     super.key,
     required this.cart,
+    this.shippingQuote,
+    this.requireServerQuote = false,
   });
 
   @override
@@ -53,8 +58,12 @@ class CartSummary extends StatelessWidget {
           // SOUS-TOTAL
           // ============================================
           _buildSummaryRow(
-            label: 'Sous-total',
-            value: cart.formattedSubtotal,
+            label: shippingQuote == null && requireServerQuote
+                ? 'Sous-total estimé'
+                : 'Sous-total',
+            value:
+                shippingQuote?.formattedSubtotal ??
+                (requireServerQuote ? 'À vérifier' : cart.formattedSubtotal),
           ),
 
           const SizedBox(height: 8),
@@ -62,7 +71,9 @@ class CartSummary extends StatelessWidget {
           // ============================================
           // REMISE PRODUITS
           // ============================================
-          if (cart.itemsDiscount > 0) ...[
+          if (shippingQuote == null &&
+              !requireServerQuote &&
+              cart.itemsDiscount > 0) ...[
             _buildSummaryRow(
               label: 'Remise produits',
               value: '- ${_formatAmount(cart.itemsDiscount)}',
@@ -74,7 +85,9 @@ class CartSummary extends StatelessWidget {
           // ============================================
           // REMISE COUPON
           // ============================================
-          if (cart.couponDiscount > 0) ...[
+          if (shippingQuote == null &&
+              !requireServerQuote &&
+              cart.couponDiscount > 0) ...[
             _buildSummaryRow(
               label: 'Code promo (${cart.couponCode})',
               value: '- ${_formatAmount(cart.couponDiscount)}',
@@ -88,16 +101,65 @@ class CartSummary extends StatelessWidget {
           // ============================================
           _buildSummaryRow(
             label: 'Livraison',
-            value: cart.formattedShippingFee,
-            valueColor: cart.effectiveShippingFee == 0
+            value:
+                shippingQuote?.formattedShippingFee ??
+                (requireServerQuote ? 'À calculer' : cart.formattedShippingFee),
+            valueColor:
+                (shippingQuote != null && shippingQuote!.shippingFee == 0) ||
+                    (!requireServerQuote &&
+                        !cart.requiresShippingQuote &&
+                        cart.effectiveShippingFee == 0)
                 ? AppColors.success
                 : AppColors.textPrimary,
           ),
+          if (shippingQuote != null)
+            ...shippingQuote!.groups.map(
+              (group) => Padding(
+                padding: const EdgeInsets.only(top: 5, left: 12),
+                child: _buildSummaryRow(
+                  label: 'Colis ${group.label}',
+                  value: shippingQuote!.formatAmount(group.shippingFee),
+                ),
+              ),
+            ),
+          if (requireServerQuote && shippingQuote == null) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Le total sera affiché après vérification des prix, du stock et des frais par boutique.',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (shippingQuote != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              shippingQuote!.pricingNote,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (requireServerQuote && cart.hasCoupon) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Le code promo n’est pas inclus dans le devis actuel.',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
 
           // ============================================
           // TAXES
           // ============================================
-          if (cart.taxes > 0) ...[
+          if (!requireServerQuote && cart.taxes > 0) ...[
             const SizedBox(height: 8),
             _buildSummaryRow(
               label: 'Taxes',
@@ -116,17 +178,22 @@ class CartSummary extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'TOTAL',
+              Text(
+                requireServerQuote && shippingQuote == null
+                    ? 'TOTAL APRÈS DEVIS'
+                    : shippingQuote != null || !cart.requiresShippingQuote
+                    ? 'TOTAL'
+                    : 'TOTAL HORS LIVRAISON',
                 style: TextStyle(
                   fontFamily: 'Poppins',
-                  fontSize: 16,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
               ),
               Text(
-                cart.formattedTotal,
+                shippingQuote?.formattedTotal ??
+                    (requireServerQuote ? '—' : cart.formattedTotal),
                 style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 20,

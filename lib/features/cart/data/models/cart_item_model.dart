@@ -6,6 +6,7 @@
 // ============================================
 
 import '../../domain/entities/cart_item.dart';
+import '../../../products/data/models/seller_summary_model.dart';
 
 class CartItemModel extends CartItem {
   const CartItemModel({
@@ -23,6 +24,9 @@ class CartItemModel extends CartItem {
     super.variantName,
     super.variantColor,
     super.variantSize,
+    super.variantId,
+    super.seller,
+    super.sellerIdentityKnown,
   });
 
   /// Créer depuis JSON
@@ -42,6 +46,15 @@ class CartItemModel extends CartItem {
       variantName: _parseNullableString(json['variant_name']),
       variantColor: _parseNullableString(json['variant_color']),
       variantSize: _parseNullableString(json['variant_size']),
+      variantId: _parseNullableInt(json['variant_id']),
+      seller: json['seller'] is Map
+          ? SellerSummaryModel.fromJson(
+              Map<String, dynamic>.from(json['seller'] as Map),
+            )
+          : null,
+      sellerIdentityKnown: json['seller_identity_known'] is bool
+          ? json['seller_identity_known'] as bool
+          : json.containsKey('seller'),
     );
   }
 
@@ -63,6 +76,11 @@ class CartItemModel extends CartItem {
       'variant_name': variantName,
       'variant_color': variantColor,
       'variant_size': variantSize,
+      'variant_id': variantId,
+      'seller': seller == null
+          ? null
+          : SellerSummaryModel.fromEntity(seller!).toJson(),
+      'seller_identity_known': sellerIdentityKnown,
     };
   }
 
@@ -83,6 +101,9 @@ class CartItemModel extends CartItem {
       variantName: item.variantName,
       variantColor: item.variantColor,
       variantSize: item.variantSize,
+      variantId: item.variantId,
+      seller: item.seller,
+      sellerIdentityKnown: item.sellerIdentityKnown,
     );
   }
 
@@ -96,6 +117,14 @@ class CartItemModel extends CartItem {
     if (value is double) return value.toInt();
     if (value is String) return int.tryParse(value) ?? defaultValue;
     return defaultValue;
+  }
+
+  static int? _parseNullableInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
   }
 
   static double _parseDouble(dynamic value) {

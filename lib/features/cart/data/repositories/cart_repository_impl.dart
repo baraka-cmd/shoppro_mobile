@@ -68,8 +68,7 @@ class CartRepositoryImpl implements CartRepository {
     final existingIndex = items.indexWhere(
       (existing) =>
           existing.productId == item.productId &&
-          existing.variantColor == item.variantColor &&
-          existing.variantSize == item.variantSize,
+          existing.hasSameVariantAs(item),
     );
 
     if (existingIndex >= 0) {
@@ -78,13 +77,23 @@ class CartRepositoryImpl implements CartRepository {
 
       if (newQuantity <= existingItem.maxQuantity &&
           newQuantity <= existingItem.stock) {
-        items[existingIndex] = existingItem.copyWith(quantity: newQuantity);
+        items[existingIndex] = existingItem.copyWith(
+          quantity: newQuantity,
+          seller: item.seller,
+          replaceSeller: true,
+          sellerIdentityKnown: item.sellerIdentityKnown,
+        );
       } else {
         // Limiter au stock disponible
         final maxAllowed = existingItem.stock < existingItem.maxQuantity
             ? existingItem.stock
             : existingItem.maxQuantity;
-        items[existingIndex] = existingItem.copyWith(quantity: maxAllowed);
+        items[existingIndex] = existingItem.copyWith(
+          quantity: maxAllowed,
+          seller: item.seller,
+          replaceSeller: true,
+          sellerIdentityKnown: item.sellerIdentityKnown,
+        );
       }
     } else {
       items.add(item);

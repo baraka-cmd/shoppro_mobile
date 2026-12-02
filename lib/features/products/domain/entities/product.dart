@@ -10,6 +10,7 @@
 import 'category.dart';
 import 'brand.dart';
 import 'product_image.dart';
+import 'seller_summary.dart';
 
 class Product {
   final int id;
@@ -37,6 +38,7 @@ class Product {
   // Relations
   final Category? category;
   final Brand? brand;
+  final SellerSummary? seller;
   final List<ProductImage> images;
 
   // Image principale
@@ -86,6 +88,7 @@ class Product {
     this.barcode,
     this.category,
     this.brand,
+    this.seller,
     this.images = const [],
     this.mainImage,
     this.mainImageThumbnail,
@@ -174,7 +177,8 @@ class Product {
   }
 
   /// Stock faible (alerte visuelle)
-  bool get isLowStock => stockStatus == 'low_stock' || (stock > 0 && stock <= minStock);
+  bool get isLowStock =>
+      stockStatus == 'low_stock' || (stock > 0 && stock <= minStock);
 
   /// En rupture
   bool get isOutOfStock => stockStatus == 'out_of_stock' || stock == 0;
@@ -226,7 +230,10 @@ class Product {
   /// Toutes les URLs des images (pour la galerie)
   List<String> get allImageUrls {
     if (images.isNotEmpty) {
-      return images.map((img) => img.fullUrl).where((url) => url.isNotEmpty).toList();
+      return images
+          .map((img) => img.fullUrl)
+          .where((url) => url.isNotEmpty)
+          .toList();
     }
     if (fullImageUrl.isNotEmpty) return [fullImageUrl];
     return [];
@@ -257,7 +264,8 @@ class Product {
   }
 
   /// Le produit est-il réellement achetable ?
-  bool get isPurchasable => isActive && isAvailable && isInStock && isInAvailabilityWindow;
+  bool get isPurchasable =>
+      isActive && isAvailable && isInStock && isInAvailabilityWindow;
 
   // ============================================
   // GETTERS NOTE
@@ -317,6 +325,7 @@ class Product {
     String? barcode,
     Category? category,
     Brand? brand,
+    SellerSummary? seller,
     List<ProductImage>? images,
     String? mainImage,
     String? mainImageThumbnail,
@@ -355,6 +364,7 @@ class Product {
       barcode: barcode ?? this.barcode,
       category: category ?? this.category,
       brand: brand ?? this.brand,
+      seller: seller ?? this.seller,
       images: images ?? this.images,
       mainImage: mainImage ?? this.mainImage,
       mainImageThumbnail: mainImageThumbnail ?? this.mainImageThumbnail,

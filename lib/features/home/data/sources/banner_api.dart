@@ -10,7 +10,6 @@
 // ============================================
 
 import 'package:dio/dio.dart';
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../models/banner_model.dart';
 
@@ -19,7 +18,9 @@ import '../models/banner_model.dart';
 // ============================================
 
 class BannerApi {
-  final Dio _dio = ApiClient().dio;
+  final Dio _dio;
+
+  BannerApi({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
   // ============================================
   // LECTURE
@@ -29,7 +30,7 @@ class BannerApi {
   Future<List<BannerModel>> getBanners({String? position}) async {
     try {
       final response = await _dio.get(
-        '${ApiConstants.baseUrl}/banners',
+        '/banners',
         queryParameters: position != null ? {'position': position} : null,
       );
 
@@ -56,7 +57,7 @@ class BannerApi {
   /// Récupérer une bannière par ID
   Future<BannerModel?> getBannerById(int id) async {
     try {
-      final response = await _dio.get('${ApiConstants.baseUrl}/banners/$id');
+      final response = await _dio.get('/banners/$id');
 
       if (response.statusCode == 200 && response.data['success'] == true) {
         return BannerModel.fromJson(
@@ -78,7 +79,7 @@ class BannerApi {
   Future<Map<String, dynamic>> createBanner(Map<String, dynamic> data) async {
     try {
       final response = await _dio.post(
-        '${ApiConstants.baseUrl}/admin/banners',
+        '/admin/banners',
         data: data,
       );
       return _parseResponse(response);
@@ -95,7 +96,7 @@ class BannerApi {
   Future<Map<String, dynamic>> updateBanner(int id, Map<String, dynamic> data) async {
     try {
       final response = await _dio.put(
-        '${ApiConstants.baseUrl}/admin/banners/$id',
+        '/admin/banners/$id',
         data: data,
       );
       return _parseResponse(response);
@@ -112,7 +113,7 @@ class BannerApi {
   Future<Map<String, dynamic>> deleteBanner(int id) async {
     try {
       final response = await _dio.delete(
-        '${ApiConstants.baseUrl}/admin/banners/$id',
+        '/admin/banners/$id',
       );
       return _parseResponse(response);
     } on DioException catch (e) {

@@ -8,8 +8,9 @@
 
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/order.dart';
+import '../../domain/entities/shipping_method_quote.dart';
+import '../../domain/entities/shipment_gps_tracking.dart';
 import '../../domain/repositories/order_repository.dart';
-import '../models/order_model.dart';
 import '../sources/order_api.dart';
 import '../sources/order_local_data_source.dart';
 
@@ -17,15 +18,20 @@ class OrderRepositoryImpl implements OrderRepository {
   final OrderApi _api;
   final OrderLocalDataSource _localDataSource;
 
-  OrderRepositoryImpl({
-    OrderApi? api,
-    OrderLocalDataSource? localDataSource,
-  })  : _api = api ?? OrderApi(),
-        _localDataSource = localDataSource ?? OrderLocalDataSource();
+  OrderRepositoryImpl({OrderApi? api, OrderLocalDataSource? localDataSource})
+    : _api = api ?? OrderApi(),
+      _localDataSource = localDataSource ?? OrderLocalDataSource();
 
   // ============================================
   // LECTURE
   // ============================================
+
+  @override
+  Future<List<Order>> getCachedOrders() async {
+    final cached = await _localDataSource.getOrders();
+    cached.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return cached;
+  }
 
   @override
   Future<List<Order>> getOrders({String? status}) async {
@@ -84,17 +90,19 @@ class OrderRepositoryImpl implements OrderRepository {
   Future<List<Order>> getActiveOrders() async {
     final orders = await getOrders();
     return orders
-        .where((o) =>
-            o.status != 'delivered' &&
-            o.status != 'cancelled' &&
-            o.status != 'returned')
+        .where(
+          (o) =>
+              o.displayStatus != 'delivered' &&
+              o.status != 'cancelled' &&
+              o.status != 'returned',
+        )
         .toList();
   }
 
   @override
   Future<List<Order>> getDeliveredOrders() async {
     final orders = await getOrders();
-    return orders.where((o) => o.status == 'delivered').toList();
+    return orders.where((o) => o.displayStatus == 'delivered').toList();
   }
 
   @override
@@ -142,6 +150,17 @@ class OrderRepositoryImpl implements OrderRepository {
   // ============================================
 
   @override
+  Future<List<ShippingMethodQuote>> getShippingQuotes({
+    required int shippingAddressId,
+    required List<Map<String, dynamic>> items,
+  }) {
+    return _api.getShippingQuotes(
+      shippingAddressId: shippingAddressId,
+      items: items,
+    );
+  }
+
+  @override
   Future<Order> createOrder({
     required int shippingAddressId,
     required List<Map<String, dynamic>> items,
@@ -150,6 +169,7 @@ class OrderRepositoryImpl implements OrderRepository {
     String? paymentMethod,
     String? couponCode,
     String? customerNote,
+    required String quoteToken,
   }) async {
     try {
       // 1. Créer la commande côté serveur Laravel
@@ -161,6 +181,7 @@ class OrderRepositoryImpl implements OrderRepository {
         couponCode: couponCode,
         customerNote: customerNote,
         items: items,
+        quoteToken: quoteToken,
       );
 
       // 2. Ajouter la commande au cache local
@@ -240,18 +261,24 @@ class OrderRepositoryImpl implements OrderRepository {
     try {
       final order = await _api.cancelOrder(orderId, reason);
 
-      final cached = await _localDataSource.getOrders();
-      final index = cached.indexWhere((o) => o.id == orderId);
-      if (index >= 0) {
-        cached[index] = order;
-        await _localDataSource.saveOrders(cached);
-      }
+      await _saveOrderInCache(order);
 
       debugPrint('✅ Commande annulée : ${order.orderNumber}');
       return order;
     } catch (e) {
       debugPrint('❌ Erreur cancelOrder: $e');
       rethrow;
+    }
+  }
+
+  Future<void> _saveOrderInCache(Order order) async {
+    final cached = await _localDataSource.getOrders();
+    final index = cached.indexWhere(
+      (cachedOrder) => cachedOrder.id == order.id,
+    );
+    if (index >= 0) {
+      cached[index] = order;
+      await _localDataSource.saveOrders(cached);
     }
   }
 
@@ -262,26 +289,63 @@ class OrderRepositoryImpl implements OrderRepository {
   @override
   Future<bool> canReturnOrder(int orderId) async {
     final order = await getOrderById(orderId);
-    if (order == null) return false;
-
-    if (order.status != 'delivered') return false;
-
-    final daysSinceDelivery =
-        DateTime.now().difference(order.createdAt).inDays;
-    return daysSinceDelivery <= 7;
+    return order?.items.any((item) => item.canReturn) ?? false;
   }
 
   @override
-  Future<Order> returnOrder(int orderId, String reason) async {
-    throw UnimplementedError(
-      'Le retour de commande nécessite un endpoint API dédié.',
+  Future<Order> cancelOrderItem(int orderId, int itemId, String reason) async {
+    final order = await _api.cancelOrderItem(orderId, itemId, reason);
+    await _saveOrderInCache(order);
+    return order;
+  }
+
+  @override
+  Future<void> returnOrderItem(
+    int orderId,
+    int itemId, {
+    required int quantity,
+    required String reason,
+  }) async {
+    final request = await _api.returnOrderItem(
+      orderId,
+      itemId,
+      quantity: quantity,
+      reason: reason,
     );
+    final cached = await _localDataSource.getOrders();
+    final orderIndex = cached.indexWhere((order) => order.id == orderId);
+    if (orderIndex < 0) return;
+
+    final order = cached[orderIndex];
+    final itemIndex = order.items.indexWhere((item) => item.id == itemId);
+    if (itemIndex < 0) return;
+
+    final item = order.items[itemIndex];
+    final remainingQuantity = (item.returnableQuantity - quantity)
+        .clamp(0, item.quantity)
+        .toInt();
+    final updatedItems = [...order.items];
+    updatedItems[itemIndex] = item.copyWith(
+      returnRequests: [...item.returnRequests, request],
+      returnableQuantityValue: remainingQuantity,
+      canReturnValue: item.canReturn && remainingQuantity > 0,
+    );
+    cached[orderIndex] = order.copyWith(items: updatedItems);
+    await _localDataSource.saveOrders(cached);
   }
 
+  // ============================================
+  // GPS TEMPS RÉEL
+  // ============================================
+
   @override
-  Future<Order> returnOrderItem(int orderId, int itemId, String reason) async {
-    throw UnimplementedError(
-      'Le retour d\'article nécessite un endpoint API dédié.',
+  Future<ShipmentGpsTracking> getShipmentGpsTracking({
+    required int orderId,
+    required int shipmentId,
+  }) {
+    return _api.getShipmentGpsTracking(
+      orderId: orderId,
+      shipmentId: shipmentId,
     );
   }
 
@@ -297,64 +361,78 @@ class OrderRepositoryImpl implements OrderRepository {
 
     final events = <OrderTimelineEvent>[];
 
-    events.add(OrderTimelineEvent(
-      status: 'pending',
-      label: 'Commande créée',
-      date: order.createdAt,
-      isCompleted: true,
-    ));
+    events.add(
+      OrderTimelineEvent(
+        status: 'pending',
+        label: 'Commande créée',
+        date: order.createdAt,
+        isCompleted: true,
+        isCurrent: order.status == 'pending',
+      ),
+    );
 
     if (order.status != 'cancelled') {
-      events.add(OrderTimelineEvent(
-        status: 'confirmed',
-        label: 'Commande confirmée',
-        date: order.createdAt.add(const Duration(hours: 1)),
-        isCompleted: order.status != 'pending',
-        isCurrent: order.status == 'confirmed',
-      ));
+      events.add(
+        OrderTimelineEvent(
+          status: 'confirmed',
+          label: 'Commande confirmée',
+          date: null,
+          isCompleted: order.status != 'pending',
+          isCurrent: order.status == 'confirmed',
+        ),
+      );
 
-      events.add(OrderTimelineEvent(
-        status: 'processing',
-        label: 'En préparation',
-        date: order.createdAt.add(const Duration(hours: 3)),
-        isCompleted: order.status != 'pending' && order.status != 'confirmed',
-        isCurrent: order.status == 'processing',
-      ));
+      events.add(
+        OrderTimelineEvent(
+          status: 'processing',
+          label: 'En préparation',
+          date: null,
+          isCompleted: order.status != 'pending' && order.status != 'confirmed',
+          isCurrent: order.status == 'processing',
+        ),
+      );
 
-      events.add(OrderTimelineEvent(
-        status: 'shipped',
-        label: 'Expédiée',
-        date: order.shippedAt ?? order.createdAt.add(const Duration(hours: 6)),
-        isCompleted: order.status == 'shipped' || order.status == 'delivered',
-        isCurrent: order.status == 'shipped',
-      ));
+      events.add(
+        OrderTimelineEvent(
+          status: 'shipped',
+          label: 'Expédiée',
+          date: order.shippedAt,
+          isCompleted: order.status == 'shipped' || order.status == 'delivered',
+          isCurrent: order.status == 'shipped',
+        ),
+      );
 
-      events.add(OrderTimelineEvent(
-        status: 'in_transit',
-        label: 'En livraison',
-        date: order.shippedAt?.add(const Duration(hours: 12)) ??
-            order.createdAt.add(const Duration(hours: 12)),
-        isCompleted: order.status == 'delivered',
-        isCurrent: order.status == 'delivered',
-      ));
+      events.add(
+        OrderTimelineEvent(
+          status: 'in_transit',
+          label: 'En livraison',
+          date: null,
+          isCompleted: order.status == 'delivered',
+          isCurrent: order.status == 'delivered',
+        ),
+      );
 
-      events.add(OrderTimelineEvent(
-        status: 'delivered',
-        label: 'Livrée',
-        date: order.deliveredAt ?? order.createdAt.add(const Duration(days: 2)),
-        isCompleted: order.status == 'delivered',
-        isCurrent: false,
-      ));
+      events.add(
+        OrderTimelineEvent(
+          status: 'delivered',
+          label: 'Livrée',
+          date: order.deliveredAt,
+          isCompleted: order.status == 'delivered',
+          isCurrent: false,
+        ),
+      );
     }
 
     if (order.status == 'cancelled') {
-      events.add(OrderTimelineEvent(
-        status: 'cancelled',
-        label: 'Annulée',
-        date: order.cancelledAt ?? DateTime.now(),
-        note: order.cancellationReason,
-        isCompleted: true,
-      ));
+      events.add(
+        OrderTimelineEvent(
+          status: 'cancelled',
+          label: 'Annulée',
+          date: order.cancelledAt,
+          note: order.cancellationReason,
+          isCompleted: true,
+        ),
+      );
     }
 
     return events;

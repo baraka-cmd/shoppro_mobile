@@ -90,6 +90,10 @@ class OrderStatusBadge extends StatelessWidget {
         return 'EN PRÉPARATION';
       case 'shipped':
         return 'EXPÉDIÉE';
+      case 'partially_shipped':
+        return 'EXPÉDITION PARTIELLE';
+      case 'partially_delivered':
+        return 'LIVRAISON PARTIELLE';
       case 'delivered':
         return 'LIVRÉE';
       case 'cancelled':
@@ -117,6 +121,9 @@ class OrderStatusBadge extends StatelessWidget {
         return const Color(0xFF9C27B0);
       case 'shipped':
         return AppColors.primary;
+      case 'partially_shipped':
+      case 'partially_delivered':
+        return AppColors.warning;
       case 'delivered':
         return AppColors.success;
       case 'cancelled':
@@ -143,6 +150,9 @@ class OrderStatusBadge extends StatelessWidget {
       case 'processing':
         return Icons.settings;
       case 'shipped':
+        return Icons.local_shipping_outlined;
+      case 'partially_shipped':
+      case 'partially_delivered':
         return Icons.local_shipping_outlined;
       case 'delivered':
         return Icons.check_circle;

@@ -12,6 +12,9 @@
 import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../models/order_model.dart';
+import '../../domain/entities/shipping_method_quote.dart';
+import '../../domain/entities/order_item_return_request.dart';
+import '../../domain/entities/shipment_gps_tracking.dart';
 
 class OrderApi {
   final Dio _dio = ApiClient().dio;
@@ -27,16 +30,10 @@ class OrderApi {
     String? status,
   }) async {
     try {
-      final params = <String, dynamic>{
-        'page': page,
-        'per_page': perPage,
-      };
+      final params = <String, dynamic>{'page': page, 'per_page': perPage};
       if (status != null) params['status'] = status;
 
-      final response = await _dio.get(
-        '/orders',
-        queryParameters: params,
-      );
+      final response = await _dio.get('/orders', queryParameters: params);
 
       if (response.statusCode == 200 && response.data['success'] == true) {
         final data = response.data['data'];
@@ -85,6 +82,35 @@ class OrderApi {
   // CRÉATION
   // ============================================
 
+  Future<List<ShippingMethodQuote>> getShippingQuotes({
+    required int shippingAddressId,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/orders/quote',
+        data: {'shipping_address_id': shippingAddressId, 'items': items},
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        final quotes = response.data['data']?['quotes'];
+        if (quotes is List) {
+          return quotes
+              .whereType<Map>()
+              .map(
+                (quote) => ShippingMethodQuote.fromJson(
+                  Map<String, dynamic>.from(quote),
+                ),
+              )
+              .toList(growable: false);
+        }
+      }
+      throw Exception('Le serveur n’a retourné aucun devis de livraison.');
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   /// Créer une nouvelle commande côté serveur.
   ///
   /// [shippingAddressId] : ID de l'adresse de livraison (obligatoire)
@@ -102,11 +128,21 @@ class OrderApi {
     String? couponCode,
     String? customerNote,
     required List<Map<String, dynamic>> items,
+    required String quoteToken,
   }) async {
+    if (quoteToken.trim().isEmpty) {
+      throw ArgumentError.value(
+        quoteToken,
+        'quoteToken',
+        'A valid server shipping quote is required.',
+      );
+    }
+
     try {
       final body = <String, dynamic>{
         'shipping_address_id': shippingAddressId,
         'items': items,
+        'quote_token': quoteToken,
       };
 
       if (billingAddressId != null) {
@@ -155,6 +191,68 @@ class OrderApi {
     }
   }
 
+  Future<OrderModel> cancelOrderItem(
+    int orderId,
+    int itemId,
+    String reason,
+  ) async {
+    try {
+      final response = await _dio.post(
+        '/orders/$orderId/items/$itemId/cancel',
+        data: {'reason': reason},
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        return OrderModel.fromJson(response.data['data']);
+      }
+      throw Exception('Échec de l’annulation de l’article.');
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<OrderItemReturnRequest> returnOrderItem(
+    int orderId,
+    int itemId, {
+    required int quantity,
+    required String reason,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/orders/$orderId/items/$itemId/returns',
+        data: {'quantity': quantity, 'reason': reason},
+      );
+
+      if (response.statusCode == 201 && response.data['success'] == true) {
+        return OrderItemReturnRequest.fromJson(
+          Map<String, dynamic>.from(response.data['data'] as Map),
+        );
+      }
+      throw Exception('Échec de la demande de retour.');
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<ShipmentGpsTracking> getShipmentGpsTracking({
+    required int orderId,
+    required int shipmentId,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/orders/$orderId/shipments/$shipmentId/gps',
+      );
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        return ShipmentGpsTracking.fromJson(
+          Map<String, dynamic>.from(response.data['data'] as Map),
+        );
+      }
+      throw Exception('Suivi GPS indisponible.');
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   /// Récupérer le suivi d'une commande
   Future<Map<String, dynamic>> trackOrder(int id) async {
     try {
@@ -179,7 +277,8 @@ class OrderApi {
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.sendTimeout:
         return Exception(
-            'Connexion lente. Vérifiez votre réseau et réessayez.');
+          'Connexion lente. Vérifiez votre réseau et réessayez.',
+        );
 
       case DioExceptionType.connectionError:
         return Exception('Impossible de se connecter au serveur.');

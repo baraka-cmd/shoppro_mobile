@@ -10,23 +10,18 @@
 
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/order.dart';
+import '../../domain/entities/shipping_method_quote.dart';
+import '../../domain/entities/shipment_gps_tracking.dart';
 import '../../domain/repositories/order_repository.dart';
 import '../../data/repositories/order_repository_impl.dart';
 
-enum OrderStatus {
-  initial,
-  loading,
-  loaded,
-  creating,
-  updating,
-  error,
-}
+enum OrderStatus { initial, loading, loaded, creating, updating, error }
 
 class OrderProvider extends ChangeNotifier {
   final OrderRepository _orderRepository;
 
   OrderProvider({OrderRepository? orderRepository})
-      : _orderRepository = orderRepository ?? OrderRepositoryImpl();
+    : _orderRepository = orderRepository ?? OrderRepositoryImpl();
 
   // ============================================
   // ÉTAT
@@ -37,6 +32,7 @@ class OrderProvider extends ChangeNotifier {
   String? _errorMessage;
   int _updatingOrderId = -1;
   String _currentFilter = 'all';
+  Future<void>? _loadOrdersFuture;
 
   // ============================================
   // GETTERS DE BASE
@@ -74,10 +70,12 @@ class OrderProvider extends ChangeNotifier {
 
   List<Order> get activeOrders {
     return _orders
-        .where((o) =>
-            o.status != 'delivered' &&
-            o.status != 'cancelled' &&
-            o.status != 'returned')
+        .where(
+          (o) =>
+              o.status != 'delivered' &&
+              o.status != 'cancelled' &&
+              o.status != 'returned',
+        )
         .toList();
   }
 
@@ -98,19 +96,46 @@ class OrderProvider extends ChangeNotifier {
   // ============================================
 
   /// Charger les commandes depuis l'API (avec fallback local)
-  Future<void> loadOrders() async {
-    _setStatus(OrderStatus.loading);
+  Future<void> loadOrders() {
+    return _loadOrdersFuture ??= _loadOrders().whenComplete(() {
+      _loadOrdersFuture = null;
+    });
+  }
+
+  Future<void> _loadOrders() async {
     _clearError();
 
+    if (_orders.isEmpty) {
+      _setStatus(OrderStatus.loading);
+      notifyListeners();
+
+      try {
+        final cachedOrders = await _orderRepository.getCachedOrders();
+        if (cachedOrders.isNotEmpty) {
+          _orders = _sortOrders(cachedOrders);
+          _setStatus(OrderStatus.loaded);
+          notifyListeners();
+        }
+      } catch (e) {
+        debugPrint('⚠️ Lecture du cache des commandes échouée: $e');
+      }
+    } else {
+      _setStatus(OrderStatus.loaded);
+    }
+
     try {
-      _orders = await _orderRepository.getOrders();
+      _orders = _sortOrders(await _orderRepository.getOrders());
       _setStatus(OrderStatus.loaded);
     } catch (e) {
       _setError(e.toString());
-      _setStatus(OrderStatus.error);
+      _setStatus(_orders.isEmpty ? OrderStatus.error : OrderStatus.loaded);
     }
 
     notifyListeners();
+  }
+
+  List<Order> _sortOrders(List<Order> orders) {
+    return [...orders]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   /// Rafraîchir les commandes
@@ -121,6 +146,16 @@ class OrderProvider extends ChangeNotifier {
   // ============================================
   // CRÉATION (via API Laravel)
   // ============================================
+
+  Future<List<ShippingMethodQuote>> getShippingQuotes({
+    required int shippingAddressId,
+    required List<Map<String, dynamic>> items,
+  }) {
+    return _orderRepository.getShippingQuotes(
+      shippingAddressId: shippingAddressId,
+      items: items,
+    );
+  }
 
   /// Créer une commande côté serveur.
   ///
@@ -140,6 +175,7 @@ class OrderProvider extends ChangeNotifier {
     String? paymentMethod,
     String? couponCode,
     String? customerNote,
+    required String quoteToken,
   }) async {
     _setStatus(OrderStatus.creating);
     _clearError();
@@ -157,6 +193,7 @@ class OrderProvider extends ChangeNotifier {
         paymentMethod: paymentMethod,
         couponCode: couponCode,
         customerNote: customerNote,
+        quoteToken: quoteToken,
       );
 
       // 3. Recharger la liste complète
@@ -202,21 +239,13 @@ class OrderProvider extends ChangeNotifier {
     }
   }
 
-  // ============================================
-  // RETOUR
-  // ============================================
-
-  Future<bool> canReturnOrder(int orderId) async {
-    return await _orderRepository.canReturnOrder(orderId);
-  }
-
-  Future<bool> returnOrder(int orderId, String reason) async {
+  Future<bool> cancelOrderItem(int orderId, int itemId, String reason) async {
     _setStatus(OrderStatus.updating);
     _updatingOrderId = orderId;
 
     try {
       await _orderRepository.saveOrdersSnapshot();
-      await _orderRepository.returnOrder(orderId, reason);
+      await _orderRepository.cancelOrderItem(orderId, itemId, reason);
       _orders = await _orderRepository.getOrders();
       _updatingOrderId = -1;
       _setStatus(OrderStatus.loaded);
@@ -231,13 +260,31 @@ class OrderProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> returnOrderItem(int orderId, int itemId, String reason) async {
+  // ============================================
+  // RETOUR
+  // ============================================
+
+  Future<bool> canReturnOrder(int orderId) async {
+    return await _orderRepository.canReturnOrder(orderId);
+  }
+
+  Future<bool> returnOrderItem(
+    int orderId,
+    int itemId, {
+    required int quantity,
+    required String reason,
+  }) async {
     _setStatus(OrderStatus.updating);
     _updatingOrderId = orderId;
 
     try {
       await _orderRepository.saveOrdersSnapshot();
-      await _orderRepository.returnOrderItem(orderId, itemId, reason);
+      await _orderRepository.returnOrderItem(
+        orderId,
+        itemId,
+        quantity: quantity,
+        reason: reason,
+      );
       _orders = await _orderRepository.getOrders();
       _updatingOrderId = -1;
       _setStatus(OrderStatus.loaded);
@@ -290,6 +337,16 @@ class OrderProvider extends ChangeNotifier {
 
   Future<List<OrderTimelineEvent>> getOrderTimeline(int orderId) async {
     return await _orderRepository.getOrderTimeline(orderId);
+  }
+
+  Future<ShipmentGpsTracking> getShipmentGpsTracking({
+    required int orderId,
+    required int shipmentId,
+  }) {
+    return _orderRepository.getShipmentGpsTracking(
+      orderId: orderId,
+      shipmentId: shipmentId,
+    );
   }
 
   // ============================================

@@ -133,15 +133,13 @@ class _RoleBasedNavigationState extends State<RoleBasedNavigation> {
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
                       transitionBuilder: (child, animation) {
-                        return ScaleTransition(
-                          scale: animation,
-                          child: child,
-                        );
+                        return ScaleTransition(scale: animation, child: child);
                       },
                       // ============================================
                       // AVATAR OU ICÔNE
                       // ============================================
-                      child: item.isProfile &&
+                      child:
+                          item.isProfile &&
                               avatarUrl != null &&
                               avatarUrl.isNotEmpty
                           ? _buildProfileAvatar(
@@ -172,10 +170,7 @@ class _RoleBasedNavigationState extends State<RoleBasedNavigation> {
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.elasticOut,
                         builder: (context, scale, child) {
-                          return Transform.scale(
-                            scale: scale,
-                            child: child,
-                          );
+                          return Transform.scale(scale: scale, child: child);
                         },
                         child: Container(
                           padding: const EdgeInsets.all(3),
@@ -189,7 +184,9 @@ class _RoleBasedNavigationState extends State<RoleBasedNavigation> {
                             minHeight: 16,
                           ),
                           child: Text(
-                            item.badgeCount! > 99 ? '99+' : '${item.badgeCount}',
+                            item.badgeCount! > 99
+                                ? '99+'
+                                : '${item.badgeCount}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontFamily: 'Poppins',
@@ -301,161 +298,161 @@ class NavigationItem {
 class RoleNavigationItems {
   /// Items pour le client
   static List<NavigationItem> get clientItems => [
-        const NavigationItem(
-          label: 'Accueil',
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Explorer',
-          icon: Icons.grid_view_outlined,
-          selectedIcon: Icons.grid_view,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Favoris',
-          icon: Icons.favorite_outline,
-          selectedIcon: Icons.favorite,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Panier',
-          icon: Icons.shopping_bag_outlined,
-          selectedIcon: Icons.shopping_bag,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Profil',
-          icon: Icons.person_outline,
-          selectedIcon: Icons.person,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-          isProfile: true,
-        ),
-      ];
+    const NavigationItem(
+      label: 'Accueil',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Explorer',
+      icon: Icons.grid_view_outlined,
+      selectedIcon: Icons.grid_view,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Favoris',
+      icon: Icons.favorite_outline,
+      selectedIcon: Icons.favorite,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Panier',
+      icon: Icons.shopping_bag_outlined,
+      selectedIcon: Icons.shopping_bag,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Profil',
+      icon: Icons.person_outline,
+      selectedIcon: Icons.person,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+      isProfile: true,
+    ),
+  ];
 
   /// Items pour le vendeur
   static List<NavigationItem> get sellerItems => [
-        const NavigationItem(
-          label: 'Dashboard',
-          icon: Icons.dashboard_outlined,
-          selectedIcon: Icons.dashboard,
-          selectedColor: AppColors.warning,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Produits',
-          icon: Icons.inventory_2_outlined,
-          selectedIcon: Icons.inventory_2,
-          selectedColor: AppColors.warning,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Commandes',
-          icon: Icons.receipt_long_outlined,
-          selectedIcon: Icons.receipt_long,
-          selectedColor: AppColors.warning,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Stats',
-          icon: Icons.bar_chart_outlined,
-          selectedIcon: Icons.bar_chart,
-          selectedColor: AppColors.warning,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Profil',
-          icon: Icons.person_outline,
-          selectedIcon: Icons.person,
-          selectedColor: AppColors.warning,
-          unselectedColor: Color(0xFF68756F),
-          isProfile: true,
-        ),
-      ];
+    const NavigationItem(
+      label: 'Dashboard',
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard,
+      selectedColor: AppColors.warning,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Produits',
+      icon: Icons.inventory_2_outlined,
+      selectedIcon: Icons.inventory_2,
+      selectedColor: AppColors.warning,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Commandes',
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long,
+      selectedColor: AppColors.warning,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Stats',
+      icon: Icons.bar_chart_outlined,
+      selectedIcon: Icons.bar_chart,
+      selectedColor: AppColors.warning,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Profil',
+      icon: Icons.person_outline,
+      selectedIcon: Icons.person,
+      selectedColor: AppColors.warning,
+      unselectedColor: Color(0xFF68756F),
+      isProfile: true,
+    ),
+  ];
 
   /// Items pour l'admin
   static List<NavigationItem> get adminItems => [
-        const NavigationItem(
-          label: 'Dashboard',
-          icon: Icons.dashboard_outlined,
-          selectedIcon: Icons.dashboard,
-          selectedColor: AppColors.primaryDark,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Produits',
-          icon: Icons.inventory_2_outlined,
-          selectedIcon: Icons.inventory_2,
-          selectedColor: AppColors.primaryDark,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Commandes',
-          icon: Icons.receipt_long_outlined,
-          selectedIcon: Icons.receipt_long,
-          selectedColor: AppColors.primaryDark,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Utilisateurs',
-          icon: Icons.people_outline,
-          selectedIcon: Icons.people,
-          selectedColor: AppColors.primaryDark,
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Paramètres',
-          icon: Icons.settings_outlined,
-          selectedIcon: Icons.settings,
-          selectedColor: AppColors.primaryDark,
-          unselectedColor: Color(0xFF68756F),
-        ),
-      ];
+    const NavigationItem(
+      label: 'Dashboard',
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard,
+      selectedColor: AppColors.primaryDark,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Produits',
+      icon: Icons.inventory_2_outlined,
+      selectedIcon: Icons.inventory_2,
+      selectedColor: AppColors.primaryDark,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Commandes',
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long,
+      selectedColor: AppColors.primaryDark,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Utilisateurs',
+      icon: Icons.people_outline,
+      selectedIcon: Icons.people,
+      selectedColor: AppColors.primaryDark,
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Paramètres',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
+      selectedColor: AppColors.primaryDark,
+      unselectedColor: Color(0xFF68756F),
+    ),
+  ];
 
   /// Items pour l'invité
   static List<NavigationItem> get guestItems => [
-        const NavigationItem(
-          label: 'Accueil',
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Explorer',
-          icon: Icons.grid_view_outlined,
-          selectedIcon: Icons.grid_view,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Favoris',
-          icon: Icons.favorite_outline,
-          selectedIcon: Icons.favorite,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Panier',
-          icon: Icons.shopping_bag_outlined,
-          selectedIcon: Icons.shopping_bag,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-        const NavigationItem(
-          label: 'Connexion',
-          icon: Icons.person_outline,
-          selectedIcon: Icons.person,
-          selectedColor: Color(0xFF087F5B),
-          unselectedColor: Color(0xFF68756F),
-        ),
-      ];
+    const NavigationItem(
+      label: 'Accueil',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Explorer',
+      icon: Icons.grid_view_outlined,
+      selectedIcon: Icons.grid_view,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Favoris',
+      icon: Icons.favorite_outline,
+      selectedIcon: Icons.favorite,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Panier',
+      icon: Icons.shopping_bag_outlined,
+      selectedIcon: Icons.shopping_bag,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+    const NavigationItem(
+      label: 'Connexion',
+      icon: Icons.person_outline,
+      selectedIcon: Icons.person,
+      selectedColor: Color(0xFF087F5B),
+      unselectedColor: Color(0xFF68756F),
+    ),
+  ];
 
   /// Récupérer les items selon le rôle
   static List<NavigationItem> getItemsForRole(UserRole role) {
@@ -464,6 +461,14 @@ class RoleNavigationItems {
         return adminItems;
       case UserRole.seller:
         return sellerItems;
+      case UserRole.deliveryDriver:
+        return const [
+          NavigationItem(
+            icon: Icons.delivery_dining_outlined,
+            selectedIcon: Icons.delivery_dining,
+            label: 'Colis',
+          ),
+        ];
       case UserRole.client:
         return clientItems;
       case UserRole.guest:

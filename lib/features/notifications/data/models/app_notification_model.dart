@@ -20,6 +20,7 @@ class AppNotificationModel extends AppNotification {
     super.readAt,
     required super.createdAt,
     super.isArchived,
+    super.isServerNotification,
   });
 
   /// Créer depuis JSON
@@ -36,6 +37,7 @@ class AppNotificationModel extends AppNotification {
       readAt: _parseDate(json['read_at']),
       createdAt: _parseDate(json['created_at']) ?? DateTime.now(),
       isArchived: _parseBool(json['is_archived']),
+      isServerNotification: _parseBool(json['is_server_notification']),
     );
   }
 
@@ -54,6 +56,7 @@ class AppNotificationModel extends AppNotification {
       'read_at': readAt?.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
       'is_archived': isArchived,
+      'is_server_notification': isServerNotification,
     };
   }
 
@@ -71,6 +74,7 @@ class AppNotificationModel extends AppNotification {
       readAt: notification.readAt,
       createdAt: notification.createdAt,
       isArchived: notification.isArchived,
+      isServerNotification: notification.isServerNotification,
     );
   }
 

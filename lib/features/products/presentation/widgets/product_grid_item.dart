@@ -61,7 +61,7 @@ class ProductGridItem extends StatelessWidget {
                     top: Radius.circular(14),
                   ),
                   child: AspectRatio(
-                    aspectRatio: 1,
+                    aspectRatio: 1.5,
                     child: _buildProductImage(),
                   ),
                 ),

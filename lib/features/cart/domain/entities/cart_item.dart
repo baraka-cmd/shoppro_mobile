@@ -6,6 +6,8 @@
 // Design ShopPro.
 // ============================================
 
+import '../../../products/domain/entities/seller_summary.dart';
+
 class CartItem {
   final int id;
   final int productId;
@@ -21,6 +23,9 @@ class CartItem {
   final String? variantName;
   final String? variantColor;
   final String? variantSize;
+  final int? variantId;
+  final SellerSummary? seller;
+  final bool sellerIdentityKnown;
 
   const CartItem({
     required this.id,
@@ -37,6 +42,9 @@ class CartItem {
     this.variantName,
     this.variantColor,
     this.variantSize,
+    this.variantId,
+    this.seller,
+    this.sellerIdentityKnown = false,
   });
 
   // ============================================
@@ -143,6 +151,14 @@ class CartItem {
   /// L'article a-t-il des variantes ?
   bool get hasVariant => variantColor != null || variantSize != null;
 
+  bool hasSameVariantAs(CartItem other) {
+    if (variantId != null || other.variantId != null) {
+      return variantId == other.variantId;
+    }
+    return variantColor == other.variantColor &&
+        variantSize == other.variantSize;
+  }
+
   // ============================================
   // VALIDATION
   // ============================================
@@ -198,6 +214,10 @@ class CartItem {
     String? variantName,
     String? variantColor,
     String? variantSize,
+    int? variantId,
+    SellerSummary? seller,
+    bool replaceSeller = false,
+    bool? sellerIdentityKnown,
   }) {
     return CartItem(
       id: id ?? this.id,
@@ -214,6 +234,9 @@ class CartItem {
       variantName: variantName ?? this.variantName,
       variantColor: variantColor ?? this.variantColor,
       variantSize: variantSize ?? this.variantSize,
+      variantId: variantId ?? this.variantId,
+      seller: replaceSeller ? seller : seller ?? this.seller,
+      sellerIdentityKnown: sellerIdentityKnown ?? this.sellerIdentityKnown,
     );
   }
 
@@ -234,6 +257,9 @@ class CartItem {
       'variant_name': variantName,
       'variant_color': variantColor,
       'variant_size': variantSize,
+      'variant_id': variantId,
+      'seller': seller?.toJson(),
+      'seller_identity_known': sellerIdentityKnown,
     };
   }
 
@@ -254,7 +280,23 @@ class CartItem {
       variantName: json['variant_name'] as String?,
       variantColor: json['variant_color'] as String?,
       variantSize: json['variant_size'] as String?,
+      variantId: _parseNullableInt(json['variant_id']),
+      seller: json['seller'] is Map
+          ? SellerSummary.fromJson(
+              Map<String, dynamic>.from(json['seller'] as Map),
+            )
+          : null,
+      sellerIdentityKnown: json['seller_identity_known'] is bool
+          ? json['seller_identity_known'] as bool
+          : json.containsKey('seller'),
     );
+  }
+
+  static int? _parseNullableInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
   }
 
   // ============================================

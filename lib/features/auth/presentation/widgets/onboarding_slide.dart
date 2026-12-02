@@ -3,8 +3,7 @@
 // ============================================
 // Design inspiré des grandes applications (Food Express, Airbnb).
 // Structure millimétrée :
-// - Zone d'illustration : 45-50% de l'écran
-// - Blob organique pastel derrière l'image
+// - Illustration centrée sans forme décorative
 // - Titre en gros caractères gras
 // - Sous-titre gris fin
 // - Espacement généreux
@@ -13,6 +12,8 @@
 // ============================================
 // IMPORTS
 // ============================================
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -25,29 +26,24 @@ import '../../data/models/onboarding_model.dart';
 class OnboardingSlide extends StatelessWidget {
   final OnboardingModel model;
 
-  const OnboardingSlide({
-    super.key,
-    required this.model,
-  });
+  const OnboardingSlide({super.key, required this.model});
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Container(
       color: AppColors.background,
       child: SafeArea(
         child: Column(
           children: [
             // ============================================
-            // ZONE D'ILLUSTRATION (45-50% de l'écran)
+            // ZONE D'ILLUSTRATION (taille adaptée à l'espace disponible)
             // ============================================
             Expanded(
               flex: 5,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _buildIllustration(size),
+                  child: _buildIllustration(),
                 ),
               ),
             ),
@@ -105,97 +101,31 @@ class OnboardingSlide extends StatelessWidget {
   }
 
   // ============================================
-  // ILLUSTRATION AVEC BLOB ORGANIQUE
+  // ILLUSTRATION CENTRÉE
   // ============================================
 
-  Widget _buildIllustration(Size size) {
-    return SizedBox(
-      width: size.width * 0.75,
-      height: size.width * 0.75,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // ============================================
-          // BLOB ORGANIQUE (forme douce derrière l'image)
-          // ============================================
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                color: model.blobColor,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: model.accentColor.withValues(alpha: 0.12),
-                    blurRadius: 40,
-                    offset: const Offset(0, 15),
-                  ),
-                ],
-              ),
-            ),
-          ),
+  Widget _buildIllustration() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final imageSize = math.min(
+          math.min(constraints.maxWidth, constraints.maxHeight),
+          400.0,
+        );
 
-          // ============================================
-          // PETITE FORME DÉCORATIVE (cercle secondaire)
-          // ============================================
-          Positioned(
-            top: 10,
-            right: 5,
-            child: Container(
-              width: 35,
-              height: 35,
-              decoration: BoxDecoration(
-                color: model.accentColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-
-          // ============================================
-          // PETITE FORME DÉCORATIVE (point)
-          // ============================================
-          Positioned(
-            bottom: 25,
-            left: 10,
-            child: Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                color: model.accentColor.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-
-          // ============================================
-          // IMAGE D'ILLUSTRATION (grande, nette)
-          // ============================================
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Image.asset(
-                model.imagePath,
-                fit: BoxFit.contain,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (context, error, stackTrace) {
-                  // ✅ Fallback élégant si l'image n'existe pas
-                  return Container(
-                    color: model.blobColor,
-                    child: Center(
-                      child: Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 80,
-                        color: model.accentColor,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
+        return Image.asset(
+          model.imagePath,
+          width: imageSize,
+          height: imageSize,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            return Icon(
+              Icons.shopping_bag_outlined,
+              size: 80,
+              color: model.accentColor,
+            );
+          },
+        );
+      },
     );
   }
 }

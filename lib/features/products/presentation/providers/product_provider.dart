@@ -12,26 +12,26 @@ import '../../domain/repositories/product_repository.dart';
 import '../../data/repositories/product_repository_impl.dart';
 
 enum ProductStatus {
-  initial,       // État initial
-  loading,       // Chargement
-  loaded,        // Chargé
-  loadingMore,   // Chargement supplémentaire (pagination)
-  error,         // Erreur
+  initial, // État initial
+  loading, // Chargement
+  loaded, // Chargé
+  loadingMore, // Chargement supplémentaire (pagination)
+  error, // Erreur
 }
 
 /// Statut de la soumission d'un avis
 enum ReviewSubmitStatus {
-  idle,       // Rien en cours
+  idle, // Rien en cours
   submitting, // Envoi en cours
-  success,    // Envoyé
-  error,      // Erreur
+  success, // Envoyé
+  error, // Erreur
 }
 
 class ProductProvider extends ChangeNotifier {
   final ProductRepository _productRepository;
 
   ProductProvider({ProductRepository? productRepository})
-      : _productRepository = productRepository ?? ProductRepositoryImpl();
+    : _productRepository = productRepository ?? ProductRepositoryImpl();
 
   // ============================================
   // ÉTAT
@@ -77,15 +77,15 @@ class ProductProvider extends ChangeNotifier {
   bool _isLoadingReviews = false;
 
   // Pagination des avis
-int _reviewsPage = 1;
-bool _hasMoreReviews = true;
-bool _isLoadingMoreReviews = false;
-List<dynamic> _allProductReviews = [];
+  int _reviewsPage = 1;
+  bool _hasMoreReviews = true;
+  bool _isLoadingMoreReviews = false;
+  List<dynamic> _allProductReviews = [];
 
-int get reviewsPage => _reviewsPage;
-bool get hasMoreReviews => _hasMoreReviews;
-bool get isLoadingMoreReviews => _isLoadingMoreReviews;
-List<dynamic> get allProductReviews => _allProductReviews;
+  int get reviewsPage => _reviewsPage;
+  bool get hasMoreReviews => _hasMoreReviews;
+  bool get isLoadingMoreReviews => _isLoadingMoreReviews;
+  List<dynamic> get allProductReviews => _allProductReviews;
 
   // ============================================
   // GETTERS DE BASE
@@ -133,10 +133,8 @@ List<dynamic> get allProductReviews => _allProductReviews;
 
   ReviewSubmitStatus get reviewStatus => _reviewStatus;
   String? get reviewError => _reviewError;
-  bool get isSubmittingReview =>
-      _reviewStatus == ReviewSubmitStatus.submitting;
-  bool get reviewSubmitSuccess =>
-      _reviewStatus == ReviewSubmitStatus.success;
+  bool get isSubmittingReview => _reviewStatus == ReviewSubmitStatus.submitting;
+  bool get reviewSubmitSuccess => _reviewStatus == ReviewSubmitStatus.success;
   List<dynamic> get productReviews => _productReviews;
   bool get isLoadingReviews => _isLoadingReviews;
 
@@ -234,6 +232,11 @@ List<dynamic> get allProductReviews => _allProductReviews;
   /// Rafraîchir les produits
   Future<void> refreshProducts() async {
     await loadProducts();
+  }
+
+  /// Charger le détail d'un produit absent des listes déjà chargées.
+  Future<Product> getProductDetails(int productId) {
+    return _productRepository.getProductDetails(productId);
   }
 
   // ============================================
@@ -422,8 +425,8 @@ List<dynamic> get allProductReviews => _allProductReviews;
   /// Charger les produits récemment consultés
   Future<void> loadRecentlyViewedProducts() async {
     try {
-      _recentlyViewedProducts =
-          await _productRepository.getRecentlyViewedProducts();
+      _recentlyViewedProducts = await _productRepository
+          .getRecentlyViewedProducts();
       notifyListeners();
     } catch (e) {
       debugPrint('Erreur recently viewed: $e');
@@ -461,8 +464,9 @@ List<dynamic> get allProductReviews => _allProductReviews;
     notifyListeners();
 
     try {
-      _productReviews =
-          await _productRepository.getProductReviews(productId: productId);
+      _productReviews = await _productRepository.getProductReviews(
+        productId: productId,
+      );
     } catch (e) {
       debugPrint('Erreur loadProductReviews: $e');
       _productReviews = [];
@@ -516,62 +520,59 @@ List<dynamic> get allProductReviews => _allProductReviews;
     }
   }
 
-
   /// Charger la première page des avis (écran "Tous les avis")
-Future<void> loadAllReviews(int productId) async {
-  _isLoadingReviews = true;
-  _reviewsPage = 1;
-  _hasMoreReviews = true;
-  _allProductReviews = [];
-  notifyListeners();
-
-  try {
-    _allProductReviews = await _productRepository.getProductReviews(
-      productId: productId,
-      page: 1,
-      perPage: 15,
-    );
-    _hasMoreReviews = _allProductReviews.length >= 15;
-  } catch (e) {
-    debugPrint('❌ Erreur loadAllReviews: $e');
+  Future<void> loadAllReviews(int productId) async {
+    _isLoadingReviews = true;
+    _reviewsPage = 1;
+    _hasMoreReviews = true;
     _allProductReviews = [];
-  }
+    notifyListeners();
 
-  _isLoadingReviews = false;
-  notifyListeners();
-}
-
-/// Charger plus d'avis (pagination)
-Future<void> loadMoreReviews(int productId) async {
-  if (_isLoadingMoreReviews || !_hasMoreReviews) return;
-
-  _isLoadingMoreReviews = true;
-  notifyListeners();
-
-  try {
-    final nextPage = _reviewsPage + 1;
-    final newReviews = await _productRepository.getProductReviews(
-      productId: productId,
-      page: nextPage,
-      perPage: 15,
-    );
-
-    if (newReviews.isNotEmpty) {
-      _allProductReviews = [..._allProductReviews, ...newReviews];
-      _reviewsPage = nextPage;
-      _hasMoreReviews = newReviews.length >= 15;
-    } else {
-      _hasMoreReviews = false;
+    try {
+      _allProductReviews = await _productRepository.getProductReviews(
+        productId: productId,
+        page: 1,
+        perPage: 15,
+      );
+      _hasMoreReviews = _allProductReviews.length >= 15;
+    } catch (e) {
+      debugPrint('❌ Erreur loadAllReviews: $e');
+      _allProductReviews = [];
     }
-  } catch (e) {
-    debugPrint('❌ Erreur loadMoreReviews: $e');
+
+    _isLoadingReviews = false;
+    notifyListeners();
   }
 
-  _isLoadingMoreReviews = false;
-  notifyListeners();
-}
+  /// Charger plus d'avis (pagination)
+  Future<void> loadMoreReviews(int productId) async {
+    if (_isLoadingMoreReviews || !_hasMoreReviews) return;
 
+    _isLoadingMoreReviews = true;
+    notifyListeners();
 
+    try {
+      final nextPage = _reviewsPage + 1;
+      final newReviews = await _productRepository.getProductReviews(
+        productId: productId,
+        page: nextPage,
+        perPage: 15,
+      );
+
+      if (newReviews.isNotEmpty) {
+        _allProductReviews = [..._allProductReviews, ...newReviews];
+        _reviewsPage = nextPage;
+        _hasMoreReviews = newReviews.length >= 15;
+      } else {
+        _hasMoreReviews = false;
+      }
+    } catch (e) {
+      debugPrint('❌ Erreur loadMoreReviews: $e');
+    }
+
+    _isLoadingMoreReviews = false;
+    notifyListeners();
+  }
 
   /// Réinitialiser le statut d'avis (à appeler après avoir affiché un message)
   void resetReviewStatus() {

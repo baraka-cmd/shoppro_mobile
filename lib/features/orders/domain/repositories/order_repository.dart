@@ -10,6 +10,8 @@
 // ============================================
 
 import '../entities/order.dart';
+import '../entities/shipping_method_quote.dart';
+import '../entities/shipment_gps_tracking.dart';
 
 abstract class OrderRepository {
   // ============================================
@@ -19,6 +21,9 @@ abstract class OrderRepository {
   /// Récupérer toutes les commandes
   /// [status] : filtre optionnel ('pending', 'delivered', etc.)
   Future<List<Order>> getOrders({String? status});
+
+  /// Récupérer immédiatement les commandes mises en cache localement.
+  Future<List<Order>> getCachedOrders();
 
   /// Récupérer une commande par ID
   Future<Order?> getOrderById(int orderId);
@@ -57,6 +62,11 @@ abstract class OrderRepository {
   // CRÉATION
   // ============================================
 
+  Future<List<ShippingMethodQuote>> getShippingQuotes({
+    required int shippingAddressId,
+    required List<Map<String, dynamic>> items,
+  });
+
   /// Créer une nouvelle commande côté serveur.
   ///
   /// ⚠️ Les articles sont envoyés directement dans la requête.
@@ -78,6 +88,7 @@ abstract class OrderRepository {
     String? paymentMethod,
     String? couponCode,
     String? customerNote,
+    required String quoteToken,
   });
 
   // ============================================
@@ -103,6 +114,9 @@ abstract class OrderRepository {
   /// Annuler une commande
   Future<Order> cancelOrder(int orderId, String reason);
 
+  /// Annuler un article avant son expédition
+  Future<Order> cancelOrderItem(int orderId, int itemId, String reason);
+
   /// Vérifier si une commande peut être annulée
   Future<bool> canCancelOrder(int orderId);
 
@@ -110,11 +124,13 @@ abstract class OrderRepository {
   // RETOUR
   // ============================================
 
-  /// Retourner une commande
-  Future<Order> returnOrder(int orderId, String reason);
-
   /// Retourner un article spécifique
-  Future<Order> returnOrderItem(int orderId, int itemId, String reason);
+  Future<void> returnOrderItem(
+    int orderId,
+    int itemId, {
+    required int quantity,
+    required String reason,
+  });
 
   /// Vérifier si une commande peut être retournée
   Future<bool> canReturnOrder(int orderId);
@@ -125,6 +141,12 @@ abstract class OrderRepository {
 
   /// Récupérer le suivi d'une commande
   Future<List<OrderTimelineEvent>> getOrderTimeline(int orderId);
+
+  /// Récupérer le suivi GPS réel d’un colis appartenant à la commande.
+  Future<ShipmentGpsTracking> getShipmentGpsTracking({
+    required int orderId,
+    required int shipmentId,
+  });
 
   // ============================================
   // SAUVEGARDE (CACHE LOCAL)
@@ -173,7 +195,7 @@ abstract class OrderRepository {
 class OrderTimelineEvent {
   final String status;
   final String label;
-  final DateTime date;
+  final DateTime? date;
   final String? location;
   final String? note;
   final bool isCompleted;
@@ -191,8 +213,10 @@ class OrderTimelineEvent {
 
   /// Formater la date
   String get formattedDate {
-    return '${date.day}/${date.month}/${date.year} à '
-        '${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+    final eventDate = date;
+    if (eventDate == null) return '';
+    return '${eventDate.day}/${eventDate.month}/${eventDate.year} à '
+        '${eventDate.hour}:${eventDate.minute.toString().padLeft(2, '0')}';
   }
 
   /// L'événement a-t-il un lieu ?

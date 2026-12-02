@@ -33,9 +33,6 @@ class OnboardingModel {
   /// Description brève (1-2 lignes max)
   final String description;
 
-  /// Couleur du blob (fond organique derrière l'image)
-  final Color blobColor;
-
   /// Couleur d'accent (pour le dot actif et les détails)
   final Color accentColor;
 
@@ -47,7 +44,6 @@ class OnboardingModel {
     required this.imagePath,
     required this.title,
     required this.description,
-    required this.blobColor,
     required this.accentColor,
   });
 
@@ -56,52 +52,48 @@ class OnboardingModel {
   // ============================================
 
   static List<OnboardingModel> get slides => [
-        // ============================================
-        // SLIDE 1 : Découverte e-commerce
-        // ============================================
-        const OnboardingModel(
-          imagePath: 'assets/images/onboarding/slide1.jpg',
-          title: 'Achetez en toute\nsimplicité',
-          description:
-              'Des milliers de produits sélectionnés\npour vous, livrés à votre porte.',
-          blobColor: Color(0xFFDBEAFE), // Bleu pastel très léger
-          accentColor: Color(0xFF2563EB), // Bleu Royal
-        ),
+    // ============================================
+    // SLIDE 1 : Découvrir plusieurs boutiques
+    // ============================================
+    const OnboardingModel(
+      imagePath: 'assets/images/onboarding/shopping-multiple-stores.png',
+      title: 'Découvrez plusieurs\nboutiques',
+      description:
+          'Parcourez les produits de vendeurs différents,\nréunis sur ShopPro.',
+      accentColor: Color(0xFF2563EB), // Bleu Royal
+    ),
 
-        // ============================================
-        // SLIDE 2 : Livraison rapide
-        // ============================================
-        const OnboardingModel(
-          imagePath: 'assets/images/onboarding/slide2.jpg',
-          title: 'Livraison rapide\net fiable',
-          description:
-              'Recevez vos commandes en un temps\nrecord partout au Cameroun.',
-          blobColor: Color(0xFFD1FAE5), // Vert pastel très léger
-          accentColor: Color(0xFF10B981), // Vert succès
-        ),
+    // ============================================
+    // SLIDE 2 : Garder ses favoris
+    // ============================================
+    const OnboardingModel(
+      imagePath: 'assets/images/onboarding/wishlist-favorites.png',
+      title: 'Gardez vos envies\nà portée de main',
+      description:
+          'Ajoutez vos produits favoris pour les retrouver\nfacilement plus tard.',
+      accentColor: Color(0xFF7C3AED), // Violet
+    ),
 
-        // ============================================
-        // SLIDE 3 : Paiement sécurisé
-        // ============================================
-        const OnboardingModel(
-          imagePath: 'assets/images/onboarding/slide3.jpg',
-          title: 'Paiement 100%\nsécurisé',
-          description:
-              'Mobile Money, carte bancaire ou\nà la livraison. Vous choisissez.',
-          blobColor: Color(0xFFFEF3C7), // Orange pastel très léger
-          accentColor: Color(0xFFF59E0B), // Orange/Or
-        ),
+    // ============================================
+    // SLIDE 3 : Trouver le bon produit
+    // ============================================
+    const OnboardingModel(
+      imagePath: 'assets/images/onboarding/product-discovery.png',
+      title: 'Trouvez le produit\nqui vous convient',
+      description:
+          'Explorez les produits et comparez les offres\navant de faire votre choix.',
+      accentColor: Color(0xFFA855F7), // Violet
+    ),
 
-        // ============================================
-        // SLIDE 4 : Bienvenue / Commencer
-        // ============================================
-        const OnboardingModel(
-          imagePath: 'assets/images/onboarding/slide4.jpg',
-          title: 'Prêt à commencer\nvotre shopping ?',
-          description:
-              'Créez votre compte et découvrez\nune nouvelle expérience d\'achat.',
-          blobColor: Color(0xFFFFE4E4), // Corail pastel très léger
-          accentColor: Color(0xFFFF6B6B), // Corail
-        ),
-      ];
+    // ============================================
+    // SLIDE 4 : Suivre sa livraison
+    // ============================================
+    const OnboardingModel(
+      imagePath: 'assets/images/onboarding/delivery-tracking.png',
+      title: 'Suivez vos commandes\njusqu’à la livraison',
+      description:
+          'Consultez l’avancement de chaque colis\ndans le détail de votre commande.',
+      accentColor: Color(0xFF4F46E5), // Indigo
+    ),
+  ];
 }

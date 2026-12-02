@@ -66,7 +66,7 @@ class ProductCard extends StatelessWidget {
                       top: Radius.circular(16),
                     ),
                     child: AspectRatio(
-                      aspectRatio: 1,
+                      aspectRatio: 1.5,
                       child: _buildProductImage(),
                     ),
                   ),
@@ -114,9 +114,7 @@ class ProductCard extends StatelessWidget {
                             ],
                           ),
                           child: Icon(
-                            isFavorite
-                                ? Icons.favorite
-                                : Icons.favorite_border,
+                            isFavorite ? Icons.favorite : Icons.favorite_border,
                             size: 16,
                             color: isFavorite
                                 ? AppColors.error
@@ -268,7 +266,10 @@ class ProductCard extends StatelessWidget {
               if (showAddToCartButton && product.isInStock)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   child: ElevatedButton(
                     onPressed: onAddToCart,
                     style: ElevatedButton.styleFrom(

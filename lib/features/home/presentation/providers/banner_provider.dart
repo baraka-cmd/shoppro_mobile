@@ -42,7 +42,12 @@ class BannerProvider extends ChangeNotifier {
     _clearError();
 
     try {
-      _banners = await _bannerApi.getBanners();
+      try {
+        _banners = await _bannerApi.getBanners();
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        _banners = await _bannerApi.getBanners();
+      }
 
       // Filtrer par position
       _homeTopBanners = _banners.where((b) => b.position == 'home_top').toList();

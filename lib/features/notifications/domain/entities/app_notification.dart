@@ -18,6 +18,7 @@ class AppNotification {
   final DateTime? readAt;
   final DateTime createdAt;
   final bool isArchived;
+  final bool isServerNotification;
 
   const AppNotification({
     required this.id,
@@ -31,6 +32,7 @@ class AppNotification {
     this.readAt,
     required this.createdAt,
     this.isArchived = false,
+    this.isServerNotification = false,
   });
 
   // ============================================
@@ -253,6 +255,7 @@ class AppNotification {
     DateTime? readAt,
     DateTime? createdAt,
     bool? isArchived,
+    bool? isServerNotification,
   }) {
     return AppNotification(
       id: id ?? this.id,
@@ -266,6 +269,8 @@ class AppNotification {
       readAt: readAt ?? this.readAt,
       createdAt: createdAt ?? this.createdAt,
       isArchived: isArchived ?? this.isArchived,
+      isServerNotification:
+          isServerNotification ?? this.isServerNotification,
     );
   }
 
@@ -286,6 +291,7 @@ class AppNotification {
       'read_at': readAt?.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
       'is_archived': isArchived,
+      'is_server_notification': isServerNotification,
     };
   }
 
@@ -303,6 +309,8 @@ class AppNotification {
       createdAt:
           DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
       isArchived: json['is_archived'] as bool? ?? false,
+      isServerNotification:
+          json['is_server_notification'] as bool? ?? false,
     );
   }
 

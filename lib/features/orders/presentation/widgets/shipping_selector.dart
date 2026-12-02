@@ -7,11 +7,12 @@
 
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../domain/entities/shipping_method_quote.dart';
 
 class ShippingSelector extends StatefulWidget {
-  final List<ShippingMethodData> methods;
-  final ShippingMethodData? selectedMethod;
-  final ValueChanged<ShippingMethodData?>? onMethodSelected;
+  final List<ShippingMethodQuote> methods;
+  final ShippingMethodQuote? selectedMethod;
+  final ValueChanged<ShippingMethodQuote?>? onMethodSelected;
 
   const ShippingSelector({
     super.key,
@@ -25,7 +26,7 @@ class ShippingSelector extends StatefulWidget {
 }
 
 class _ShippingSelectorState extends State<ShippingSelector> {
-  ShippingMethodData? _selected;
+  ShippingMethodQuote? _selected;
 
   @override
   void initState() {
@@ -63,6 +64,15 @@ class _ShippingSelectorState extends State<ShippingSelector> {
         ),
 
         const SizedBox(height: 10),
+        const Text(
+          'Le mode choisi s’applique à tous les colis ; les frais sont calculés par boutique.',
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 10,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
 
         // Liste des méthodes
         ...widget.methods.map((method) {
@@ -77,7 +87,7 @@ class _ShippingSelectorState extends State<ShippingSelector> {
   // CARTE DE MÉTHODE DE LIVRAISON
   // ============================================
 
-  Widget _buildShippingCard(ShippingMethodData method, bool isSelected) {
+  Widget _buildShippingCard(ShippingMethodQuote method, bool isSelected) {
     return GestureDetector(
       onTap: () {
         setState(() {
@@ -147,7 +157,11 @@ class _ShippingSelectorState extends State<ShippingSelector> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                method.icon,
+                method.code == 'express'
+                    ? Icons.flash_on
+                    : method.code == 'pickup'
+                    ? Icons.store
+                    : Icons.local_shipping,
                 size: 20,
                 color: isSelected ? AppColors.primary : AppColors.textSecondary,
               ),
@@ -171,7 +185,7 @@ class _ShippingSelectorState extends State<ShippingSelector> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    method.deliveryTimeLabel,
+                    '${method.deliveryTimeLabel} • ${method.groups.length} colis',
                     style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 11,
@@ -184,58 +198,19 @@ class _ShippingSelectorState extends State<ShippingSelector> {
 
             // Prix
             Text(
-              method.costLabel,
+              method.formattedShippingFee,
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: method.isFree ? AppColors.success : AppColors.primary,
+                color: method.shippingFee == 0
+                    ? AppColors.success
+                    : AppColors.primary,
               ),
             ),
           ],
         ),
       ),
     );
-  }
-}
-
-// ============================================
-// DONNÉES DE MÉTHODE DE LIVRAISON
-// ============================================
-
-class ShippingMethodData {
-  final int id;
-  final String name;
-  final String code;
-  final double cost;
-  final int minDays;
-  final int maxDays;
-  final IconData icon;
-
-  const ShippingMethodData({
-    required this.id,
-    required this.name,
-    required this.code,
-    this.cost = 0,
-    this.minDays = 1,
-    this.maxDays = 7,
-    this.icon = Icons.local_shipping,
-  });
-
-  /// Livraison gratuite ?
-  bool get isFree => cost <= 0;
-
-  /// Délai formaté
-  String get deliveryTimeLabel {
-    if (minDays == maxDays) {
-      return '$minDays jour(s)';
-    }
-    return '$minDays à $maxDays jours';
-  }
-
-  /// Coût formaté
-  String get costLabel {
-    if (isFree) return 'Gratuite';
-    return '${cost.toStringAsFixed(0)} FCFA';
   }
 }

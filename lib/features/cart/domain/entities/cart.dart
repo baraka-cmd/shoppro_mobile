@@ -6,7 +6,9 @@
 // et formatage FCFA. Design ShopPro.
 // ============================================
 
+import '../../../products/domain/entities/seller_summary.dart';
 import 'cart_item.dart';
+import 'cart_seller_group.dart';
 
 class Cart {
   final List<CartItem> items;
@@ -38,6 +40,42 @@ class Cart {
   List<CartItem> get savedForLaterItems {
     return items.where((item) => item.isSavedForLater).toList();
   }
+
+  List<CartSellerGroup> get sellerGroups {
+    final groupedItems = <String, List<CartItem>>{};
+    final sellersByGroup = <String, SellerGroupIdentity>{};
+
+    for (final item in activeItems) {
+      final seller = item.seller;
+      final key = !item.sellerIdentityKnown
+          ? 'unresolved'
+          : seller == null
+          ? 'shoppro'
+          : 'seller:${seller.shopSlug.isNotEmpty ? seller.shopSlug.toLowerCase() : seller.id}';
+      groupedItems.putIfAbsent(key, () => []).add(item);
+      sellersByGroup.putIfAbsent(
+        key,
+        () => SellerGroupIdentity(
+          seller: seller,
+          isKnown: item.sellerIdentityKnown,
+        ),
+      );
+    }
+
+    return groupedItems.entries
+        .map(
+          (entry) => CartSellerGroup(
+            seller: sellersByGroup[entry.key]!.seller,
+            sellerIdentityKnown: sellersByGroup[entry.key]!.isKnown,
+            items: List.unmodifiable(entry.value),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  bool get requiresShippingQuote =>
+      sellerGroups.length > 1 ||
+      sellerGroups.any((group) => !group.sellerIdentityKnown);
 
   /// Le panier a-t-il des articles sauvegardés ?
   bool get hasSavedForLaterItems => savedForLaterItems.isNotEmpty;
@@ -96,6 +134,7 @@ class Cart {
 
   /// Frais de livraison (gratuit si seuil atteint)
   double get effectiveShippingFee {
+    if (requiresShippingQuote) return 0;
     if (subtotal >= freeShippingThreshold) return 0;
     return shippingFee;
   }
@@ -118,7 +157,8 @@ class Cart {
   static const double freeShippingThreshold = 50000;
 
   /// La livraison gratuite est-elle activée ?
-  bool get hasFreeShipping => subtotal >= freeShippingThreshold;
+  bool get hasFreeShipping =>
+      !requiresShippingQuote && subtotal >= freeShippingThreshold;
 
   /// Progression vers la livraison gratuite (0.0 à 1.0)
   double get freeShippingProgress {
@@ -163,6 +203,7 @@ class Cart {
 
   /// Livraison formatée
   String get formattedShippingFee {
+    if (requiresShippingQuote) return 'À confirmer';
     if (effectiveShippingFee == 0) return 'Gratuite';
     return _formatPrice(effectiveShippingFee);
   }
@@ -258,4 +299,11 @@ class Cart {
         'subtotal: $formattedSubtotal, total: $formattedTotal, '
         'coupon: $couponCode, freeShipping: $hasFreeShipping)';
   }
+}
+
+class SellerGroupIdentity {
+  final SellerSummary? seller;
+  final bool isKnown;
+
+  const SellerGroupIdentity({required this.seller, required this.isKnown});
 }

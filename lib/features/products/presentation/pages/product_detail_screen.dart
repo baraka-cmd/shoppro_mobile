@@ -13,6 +13,7 @@
 // ============================================
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
@@ -36,6 +37,7 @@ import '../../../favorites/domain/entities/favorite.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final int productId;
+
   /// Produit déjà chargé par l’API vendeur. Les brouillons ne sont pas
   /// présents dans le catalogue public et ne peuvent donc pas être résolus
   /// depuis le cache client.
@@ -89,21 +91,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
       Product? product = widget.initialProduct;
       if (product == null) {
-        try {
-          product = provider.products.firstWhere((p) => p.id == widget.productId);
-        } catch (_) {
-          product = null;
+        final loadedProducts = [
+          ...provider.products,
+          ...provider.featuredProducts,
+          ...provider.popularProducts,
+          ...provider.onSaleProducts,
+          ...provider.recentProducts,
+          ...provider.recentlyViewedProducts,
+          ...provider.searchResults,
+          ...provider.similarProducts,
+        ];
+        for (final loadedProduct in loadedProducts) {
+          if (loadedProduct.id == widget.productId) {
+            product = loadedProduct;
+            break;
+          }
         }
       }
 
-      if (product == null) {
-        setState(() {
-          _errorMessage = 'Produit introuvable';
-          _isLoading = false;
-        });
-        return;
-      }
+      product ??= await provider.getProductDetails(widget.productId);
 
+      if (!mounted) return;
       setState(() {
         _product = product;
         _isLoading = false;
@@ -132,6 +140,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         await _loadReviews();
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
@@ -144,6 +153,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // ============================================
 
   Future<void> _loadReviews() async {
+    if (!mounted) return;
+
     try {
       final provider = context.read<ProductProvider>();
       await provider.loadProductReviews(widget.productId);
@@ -326,13 +337,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       body: _isLoading
           ? _buildLoadingState()
           : _errorMessage != null
-              ? _buildErrorState()
-              : _buildProductDetails(),
+          ? _buildErrorState()
+          : _buildProductDetails(),
       // ✅ Masquer la bottom bar en mode aperçu vendeur
       bottomNavigationBar:
           _product != null && !_isLoading && !widget.isSellerPreview
-              ? _buildBottomBar()
-              : null,
+          ? _buildBottomBar()
+          : null,
     );
   }
 
@@ -576,6 +587,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               children: [
                 ProductInfoSection(product: product),
 
+                if (!widget.isSellerPreview) ...[
+                  const SizedBox(height: 16),
+                  _buildSellerCard(product),
+                ],
+
                 const SizedBox(height: 20),
                 const Divider(height: 1),
                 const SizedBox(height: 15),
@@ -605,8 +621,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 const SizedBox(height: 15),
 
                 SpecificationsSection(
-                  specifications:
-                      _buildSpecifications(product).cast<SpecificationItem>(),
+                  specifications: _buildSpecifications(
+                    product,
+                  ).cast<SpecificationItem>(),
                 ),
 
                 const SizedBox(height: 20),
@@ -631,8 +648,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     );
                   },
                   // ✅ Masquer "Ajouter un avis" en mode aperçu vendeur
-                  onAddReview:
-                      widget.isSellerPreview ? null : _handleAddReview,
+                  onAddReview: widget.isSellerPreview ? null : _handleAddReview,
                 ),
 
                 const SizedBox(height: 20),
@@ -739,6 +755,136 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
+  Widget _buildSellerCard(Product product) {
+    final seller = product.seller;
+    final imageUri = Uri.tryParse(seller?.logoUrl?.trim() ?? '');
+    final logoUrl =
+        imageUri != null &&
+            (imageUri.scheme == 'http' || imageUri.scheme == 'https') &&
+            imageUri.host.isNotEmpty
+        ? imageUri.toString()
+        : null;
+
+    return Material(
+      color: AppColors.surfaceAlt,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: seller == null
+            ? null
+            : () => Navigator.of(context).pushNamed(
+                AppRoutes.storeDetail,
+                arguments: {'slug': seller.shopSlug},
+              ),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipOval(
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: seller == null
+                      ? Container(
+                          color: AppColors.primarySoft,
+                          child: const Icon(
+                            Icons.storefront_outlined,
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : logoUrl == null
+                      ? Container(
+                          color: AppColors.primarySoft,
+                          child: const Icon(
+                            Icons.storefront_outlined,
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: logoUrl,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, __, ___) => Container(
+                            color: AppColors.primarySoft,
+                            child: const Icon(
+                              Icons.storefront_outlined,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Vendu par',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            seller?.shopName ?? 'ShopPro',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (seller?.isVerified == true) ...[
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.verified,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (seller != null && seller.averageRating > 0) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star,
+                            size: 12,
+                            color: AppColors.ratingColor,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${seller.averageRating.toStringAsFixed(1)} (${seller.reviewsCount} avis)',
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 10,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (seller != null)
+                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ============================================
   // DISTRIBUTION DES NOTES
   // ============================================
@@ -836,8 +982,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         product.isPurchasable
                             ? 'AJOUTER AU PANIER'
                             : product.isOutOfStock
-                                ? 'RUPTURE DE STOCK'
-                                : 'INDISPONIBLE',
+                            ? 'RUPTURE DE STOCK'
+                            : 'INDISPONIBLE',
                         style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 14,
@@ -898,6 +1044,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       quantity: _quantity,
       maxQuantity: product.stock > 0 ? product.stock : 99,
       stock: product.stock,
+      seller: product.seller,
+      sellerIdentityKnown: true,
     );
 
     final success = await cartProvider.addItem(cartItem);
@@ -982,12 +1130,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             : product.mainImage,
         productSku: product.sku,
         productPrice: product.price,
-        productDiscountPrice:
-            product.hasDiscount ? product.discountPrice : null,
+        productDiscountPrice: product.hasDiscount
+            ? product.discountPrice
+            : null,
         isInStock: product.isInStock,
         stock: product.stock,
         averageRating: product.averageRating,
         addedAt: DateTime.now(),
+        seller: product.seller,
+        sellerIdentityKnown: true,
       );
 
       final success = await favoriteProvider.addFavorite(favorite);

@@ -11,6 +11,7 @@ import '../../domain/entities/product_image.dart';
 import 'category_model.dart';
 import 'brand_model.dart';
 import 'product_image_model.dart';
+import 'seller_summary_model.dart';
 
 class ProductModel extends Product {
   const ProductModel({
@@ -31,6 +32,7 @@ class ProductModel extends Product {
     super.barcode,
     super.category,
     super.brand,
+    super.seller,
     super.images,
     super.mainImage,
     super.mainImageThumbnail,
@@ -70,7 +72,10 @@ class ProductModel extends Product {
       // Stock
       stock: _parseInt(json['stock']),
       isInStock: _parseBool(json['is_in_stock']),
-      stockStatus: _parseString(json['stock_status'], defaultValue: 'out_of_stock'),
+      stockStatus: _parseString(
+        json['stock_status'],
+        defaultValue: 'out_of_stock',
+      ),
       minStock: _parseInt(json['min_stock'], defaultValue: 5),
 
       // SKU
@@ -83,6 +88,11 @@ class ProductModel extends Product {
           : null,
       brand: json['brand'] is Map<String, dynamic>
           ? BrandModel.fromJson(json['brand'] as Map<String, dynamic>)
+          : null,
+      seller: json['seller'] is Map
+          ? SellerSummaryModel.fromJson(
+              Map<String, dynamic>.from(json['seller'] as Map),
+            )
           : null,
       images: _parseImages(json['images']),
 
@@ -137,9 +147,10 @@ class ProductModel extends Product {
       'category': category is CategoryModel
           ? (category as CategoryModel).toJson()
           : null,
-      'brand': brand is BrandModel
-          ? (brand as BrandModel).toJson()
-          : null,
+      'brand': brand is BrandModel ? (brand as BrandModel).toJson() : null,
+      'seller': seller == null
+          ? null
+          : SellerSummaryModel.fromEntity(seller!).toJson(),
       'images': images
           .whereType<ProductImageModel>()
           .map((image) => image.toJson())
@@ -185,6 +196,7 @@ class ProductModel extends Product {
       barcode: product.barcode,
       category: product.category,
       brand: product.brand,
+      seller: product.seller,
       images: product.images,
       mainImage: product.mainImage,
       mainImageThumbnail: product.mainImageThumbnail,

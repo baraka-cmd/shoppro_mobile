@@ -57,6 +57,7 @@ import 'features/notifications/presentation/providers/notification_provider.dart
 // IMPORTS PROVIDERS - BANNIÈRES & STOCK
 // ============================================
 import 'features/home/presentation/providers/banner_provider.dart';
+import 'features/stores/presentation/providers/store_provider.dart';
 import 'features/stock/presentation/providers/stock_provider.dart';
 
 // ============================================
@@ -96,16 +97,15 @@ import 'features/seller/presentation/providers/seller_profile_provider.dart';
 import 'features/seller/presentation/providers/seller_notification_provider.dart';
 import 'features/seller/presentation/providers/seller_payout_provider.dart';
 
-import 'features/seller/presentation/providers/seller_notification_provider.dart';
 import 'features/seller/presentation/providers/seller_stats_provider.dart';
 import 'features/seller/presentation/providers/seller_order_provider.dart';
-
+import 'features/driver/presentation/providers/driver_provider.dart';
 
 // ============================================
 // POINT D'ENTRÉE
 // ============================================
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
   // ============================================
@@ -117,7 +117,6 @@ void main() async {
   // INITIALISATION DU PROVIDER D'AUTHENTIFICATION
   // ============================================
   final authProvider = AuthProvider();
-  await authProvider.init();
 
   // ============================================
   // LANCEMENT DE L'APPLICATION
@@ -128,9 +127,8 @@ void main() async {
         // ============================================
         // AUTHENTIFICATION
         // ============================================
-        ChangeNotifierProvider<AuthProvider>.value(
-          value: authProvider,
-        ),
+        ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+        ChangeNotifierProvider<DriverProvider>(create: (_) => DriverProvider()),
 
         // ============================================
         // CATALOGUE (CLIENT)
@@ -141,19 +139,14 @@ void main() async {
         ChangeNotifierProvider<CategoryProvider>(
           create: (_) => CategoryProvider(),
         ),
-        ChangeNotifierProvider<BrandProvider>(
-          create: (_) => BrandProvider(),
-        ),
-        ChangeNotifierProvider<SearchProvider>(
-          create: (_) => SearchProvider(),
-        ),
+        ChangeNotifierProvider<BrandProvider>(create: (_) => BrandProvider()),
+        ChangeNotifierProvider<StoreProvider>(create: (_) => StoreProvider()),
+        ChangeNotifierProvider<SearchProvider>(create: (_) => SearchProvider()),
 
         // ============================================
         // PANIER & FAVORIS
         // ============================================
-        ChangeNotifierProvider<CartProvider>(
-          create: (_) => CartProvider(),
-        ),
+        ChangeNotifierProvider<CartProvider>(create: (_) => CartProvider()),
         ChangeNotifierProvider<FavoriteProvider>(
           create: (_) => FavoriteProvider(),
         ),
@@ -161,9 +154,7 @@ void main() async {
         // ============================================
         // COMMANDES & ADRESSES
         // ============================================
-        ChangeNotifierProvider<OrderProvider>(
-          create: (_) => OrderProvider(),
-        ),
+        ChangeNotifierProvider<OrderProvider>(create: (_) => OrderProvider()),
         ChangeNotifierProvider<AddressProvider>(
           create: (_) => AddressProvider(),
         ),
@@ -185,12 +176,8 @@ void main() async {
         // ============================================
         // BANNIÈRES & STOCK
         // ============================================
-        ChangeNotifierProvider<BannerProvider>(
-          create: (_) => BannerProvider(),
-        ),
-        ChangeNotifierProvider<StockProvider>(
-          create: (_) => StockProvider(),
-        ),
+        ChangeNotifierProvider<BannerProvider>(create: (_) => BannerProvider()),
+        ChangeNotifierProvider<StockProvider>(create: (_) => StockProvider()),
 
         // ============================================
         // SUPPORT
@@ -202,9 +189,7 @@ void main() async {
         // ============================================
         // LEGAL
         // ============================================
-        ChangeNotifierProvider<LegalProvider>(
-          create: (_) => LegalProvider(),
-        ),
+        ChangeNotifierProvider<LegalProvider>(create: (_) => LegalProvider()),
 
         // ============================================
         // ADMIN

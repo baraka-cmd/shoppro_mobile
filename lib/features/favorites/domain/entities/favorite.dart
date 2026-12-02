@@ -6,6 +6,8 @@
 // Design ShopPro.
 // ============================================
 
+import '../../../products/domain/entities/seller_summary.dart';
+
 class Favorite {
   final int id;
   final int productId;
@@ -23,6 +25,8 @@ class Favorite {
   final double? priceAlertThreshold;
   final String? collectionName;
   final String? note;
+  final SellerSummary? seller;
+  final bool sellerIdentityKnown;
 
   const Favorite({
     required this.id,
@@ -41,6 +45,8 @@ class Favorite {
     this.priceAlertThreshold,
     this.collectionName,
     this.note,
+    this.seller,
+    this.sellerIdentityKnown = false,
   });
 
   // ============================================
@@ -213,6 +219,8 @@ class Favorite {
     double? priceAlertThreshold,
     String? collectionName,
     String? note,
+    SellerSummary? seller,
+    bool? sellerIdentityKnown,
   }) {
     return Favorite(
       id: id ?? this.id,
@@ -231,6 +239,8 @@ class Favorite {
       priceAlertThreshold: priceAlertThreshold ?? this.priceAlertThreshold,
       collectionName: collectionName ?? this.collectionName,
       note: note ?? this.note,
+      seller: seller ?? this.seller,
+      sellerIdentityKnown: sellerIdentityKnown ?? this.sellerIdentityKnown,
     );
   }
 
@@ -253,6 +263,8 @@ class Favorite {
       'price_alert_threshold': priceAlertThreshold,
       'collection_name': collectionName,
       'note': note,
+      'seller': seller?.toJson(),
+      'seller_identity_known': sellerIdentityKnown,
     };
   }
 
@@ -275,6 +287,14 @@ class Favorite {
       priceAlertThreshold: (json['price_alert_threshold'] as num?)?.toDouble(),
       collectionName: json['collection_name'] as String?,
       note: json['note'] as String?,
+      seller: json['seller'] is Map
+          ? SellerSummary.fromJson(
+              Map<String, dynamic>.from(json['seller'] as Map),
+            )
+          : null,
+      sellerIdentityKnown: json['seller_identity_known'] is bool
+          ? json['seller_identity_known'] as bool
+          : json.containsKey('seller'),
     );
   }
 

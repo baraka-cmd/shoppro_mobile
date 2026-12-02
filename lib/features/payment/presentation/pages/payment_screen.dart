@@ -1,8 +1,7 @@
 // ============================================
 // ÉCRAN DE PAIEMENT - VERSION PREMIUM
 // ============================================
-// Permet de choisir le mode et de confirmer
-// le paiement en toute sécurité. Design ShopPro.
+// Confirme une commande payée à la livraison sans simuler un encaissement.
 // ============================================
 
 import 'package:flutter/material.dart';
@@ -12,68 +11,22 @@ import '../../../../routes/app_routes.dart';
 import '../../../cart/presentation/providers/cart_provider.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../notifications/domain/entities/app_notification.dart';
-import '../providers/payment_provider.dart';
-import '../widgets/payment_method_card.dart';
 import '../widgets/payment_summary.dart';
-import '../widgets/payment_confirmation_dialog.dart';
 
 class PaymentScreen extends StatefulWidget {
   final dynamic order;
 
-  const PaymentScreen({
-    super.key,
-    required this.order,
-  });
+  const PaymentScreen({super.key, required this.order});
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  String _selectedMethod = 'cash_on_delivery';
   bool _isProcessing = false;
-
-  final List<Map<String, dynamic>> _paymentMethods = [
-    {
-      'method': 'cash_on_delivery',
-      'label': 'À la livraison',
-      'description': 'Payez en espèces à la réception',
-      'icon': Icons.payments_outlined,
-      'color': AppColors.success,
-      'available': true,
-    },
-    {
-      'method': 'airtel_money',
-      'label': 'Airtel Money',
-      'description': 'Payez via Airtel Money',
-      'icon': Icons.phone_android,
-      'color': const Color(0xFFFF0000),
-      'available': true,
-    },
-    {
-      'method': 'orange_money',
-      'label': 'Orange Money',
-      'description': 'Payez via Orange Money',
-      'icon': Icons.phone_android,
-      'color': const Color(0xFFFF7900),
-      'available': true,
-    },
-    {
-      'method': 'card',
-      'label': 'Carte bancaire',
-      'description': 'Visa, Mastercard (bientôt)',
-      'icon': Icons.credit_card_outlined,
-      'color': AppColors.primary,
-      'available': false,
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
-    final selectedMethod = _paymentMethods.firstWhere(
-      (m) => m['method'] == _selectedMethod,
-    );
-
     return Scaffold(
       backgroundColor: AppColors.cream,
       appBar: AppBar(
@@ -88,7 +41,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         ),
         title: const Text(
-          'Paiement',
+          'Commande enregistrée',
           style: TextStyle(
             fontFamily: 'Poppins',
             fontSize: 18,
@@ -106,7 +59,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             // TITRE
             // ============================================
             const Text(
-              'CHOISISSEZ VOTRE MODE DE PAIEMENT',
+              'PAIEMENT À LA LIVRAISON',
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12,
@@ -118,30 +71,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
             const SizedBox(height: 12),
 
-            // ============================================
-            // MÉTHODES DE PAIEMENT
-            // ============================================
-            ..._paymentMethods.map((method) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: PaymentMethodCard(
-                  method: method['method'],
-                  label: method['label'],
-                  description: method['description'],
-                  icon: method['icon'],
-                  color: method['color'],
-                  isSelected: _selectedMethod == method['method'],
-                  isAvailable: method['available'],
-                  onTap: method['available']
-                      ? () {
-                          setState(() {
-                            _selectedMethod = method['method'];
-                          });
-                        }
-                      : null,
-                ),
-              );
-            }),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderColor),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.payments_outlined, color: AppColors.success),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Espèces à la réception de votre commande',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.check_circle, color: AppColors.success),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 15),
 
@@ -153,7 +108,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               fee: 0,
               total: widget.order.total,
               currency: widget.order.currency,
-              methodLabel: selectedMethod['label'],
+              methodLabel: 'À la livraison',
             ),
 
             const SizedBox(height: 15),
@@ -172,15 +127,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.lock_outline,
-                    size: 16,
-                    color: AppColors.info,
-                  ),
+                  Icon(Icons.info_outline, size: 16, color: AppColors.info),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Vos informations de paiement sont sécurisées.',
+                      'Aucun paiement électronique n’est encore disponible. '
+                      'Le montant reste dû à la livraison et le statut du '
+                      'paiement demeurera en attente jusque-là.',
                       style: TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 11,
@@ -212,7 +165,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: SafeArea(
           top: false,
           child: ElevatedButton(
-            onPressed: _isProcessing ? null : () => _showConfirmationDialog(),
+            onPressed: _isProcessing ? null : _finishOrder,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
@@ -234,7 +187,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                   )
                 : Text(
-                    'PAYER ${widget.order.formattedTotal}',
+                    'VOIR MES COMMANDES',
                     style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 14,
@@ -247,173 +200,37 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  // ============================================
-  // DIALOG DE CONFIRMATION
-  // ============================================
-
-  void _showConfirmationDialog() {
-    final selectedMethod = _paymentMethods.firstWhere(
-      (m) => m['method'] == _selectedMethod,
-    );
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Text(
-            'Confirmer le paiement ?',
-            style: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Commande : ${widget.order.orderNumber}',
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Montant : ${widget.order.formattedTotal}',
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Méthode : ${selectedMethod['label']}',
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text(
-                'Modifier',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _processPayment();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: const Text(
-                'CONFIRMER',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // ============================================
-  // TRAITER LE PAIEMENT
-  // ============================================
-
-  Future<void> _processPayment() async {
+  Future<void> _finishOrder() async {
     setState(() {
       _isProcessing = true;
     });
 
     try {
-      final paymentProvider = context.read<PaymentProvider>();
-
-      final payment = await paymentProvider.createPayment(
-        orderId: widget.order.id,
-        orderNumber: widget.order.orderNumber,
-        amount: widget.order.total,
-        fee: 0,
-        method: _selectedMethod,
+      final notificationProvider = context.read<NotificationProvider>();
+      final cartProvider = context.read<CartProvider>();
+      await notificationProvider.addNotification(
+        AppNotification(
+          id: DateTime.now().millisecondsSinceEpoch,
+          title: 'Commande enregistrée',
+          body:
+              'Commande ${widget.order.orderNumber} confirmée. '
+              'Montant à régler à la livraison : '
+              '${widget.order.formattedTotal}.',
+          type: 'order',
+          createdAt: DateTime.now(),
+        ),
       );
-
-      if (payment == null) {
-        setState(() {
-          _isProcessing = false;
-        });
-        _showError('Erreur lors de la création du paiement');
-        return;
-      }
-
-      final result = await paymentProvider.simulatePayment(
-        payment.id,
-        success: true,
-      );
-
+      await cartProvider.clearCart();
       if (!mounted) return;
-
-      setState(() {
-        _isProcessing = false;
-      });
-
-      if (result != null) {
-        final notificationProvider = context.read<NotificationProvider>();
-        await notificationProvider.addNotification(
-          AppNotification(
-            id: DateTime.now().millisecondsSinceEpoch,
-            title: 'Paiement réussi !',
-            body: 'Votre paiement de ${result.formattedTotalAmount} a été traité avec succès.',
-            type: 'order',
-            createdAt: DateTime.now(),
-          ),
-        );
-
-        await showPaymentConfirmation(
-          context: context,
-          payment: result,
-          isSuccess: result.isSuccess,
-          onDone: () {
-            final cartProvider = context.read<CartProvider>();
-            cartProvider.clearCart();
-
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AppRoutes.orders,
-              (route) => false,
-            );
-          },
-        );
-      }
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRoutes.orders, (route) => false);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isProcessing = false;
       });
-      _showError('Erreur: $e');
+      _showError('Impossible de terminer l’affichage de la commande : $e');
     }
   }
 

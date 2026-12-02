@@ -9,22 +9,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../routes/app_routes.dart';
 import '../../domain/entities/order.dart';
+import '../../domain/entities/order_item.dart';
+import '../../domain/entities/order_shipment.dart';
+import '../../domain/entities/order_seller_group.dart';
 import '../../domain/repositories/order_repository.dart';
 import '../providers/order_provider.dart';
 import '../widgets/order_status_badge.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/invoice_button.dart';
+import '../widgets/shipment_gps_tracking_card.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   final int orderId;
 
-  const OrderDetailScreen({
-    super.key,
-    required this.orderId,
-  });
+  const OrderDetailScreen({super.key, required this.orderId});
 
   @override
   State<OrderDetailScreen> createState() => _OrderDetailScreenState();
@@ -126,22 +127,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
+              child: CircularProgressIndicator(color: AppColors.primary),
             )
           : _errorMessage != null
-              ? Center(
-                  child: Text(
-                    _errorMessage!,
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                )
-              : _buildOrderDetails(),
+          ? Center(
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          : _buildOrderDetails(),
     );
   }
 
@@ -186,7 +185,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ),
                       ),
                     ),
-                    OrderStatusBadge(status: order.status),
+                    OrderStatusBadge(status: order.displayStatus),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -226,6 +225,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
                   ],
                 ),
+                if (order.shipmentProgressLabel case final progressLabel?) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.local_shipping_outlined,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '$progressLabel. Chaque colis est suivi séparément.',
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -235,7 +258,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           // ============================================
           // TIMELINE
           // ============================================
-          if (_timeline.isNotEmpty)
+          if (order.shipments.isEmpty &&
+              !order.hasMultipleSellerGroups &&
+              _timeline.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
@@ -304,6 +329,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             color: AppColors.textPrimary,
                           ),
                         ),
+                        if (order.shipments.isEmpty &&
+                            order.trackingNumber != null)
+                          Text(
+                            'Suivi : ${order.trackingNumber}',
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                         if (order.hasEstimatedDelivery)
                           Text(
                             'Estimée : ${order.formattedEstimatedDelivery}',
@@ -349,8 +384,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                ...order.items.map((item) {
-                  return _buildOrderItem(item);
+                ...order.sellerGroups.map((group) {
+                  return _buildOrderSellerGroup(
+                    group,
+                    order.currency,
+                    order.id,
+                  );
                 }),
               ],
             ),
@@ -530,32 +569,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
           ],
 
-          if (order.canReturn) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => _showReturnDialog(order),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.warning,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.warning),
-                  ),
-                ),
-                child: const Text(
-                  'RETOURNER LA COMMANDE',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ),
-          ],
-
           if (order.canReorder) ...[
             const SizedBox(height: 10),
             SizedBox(
@@ -593,94 +606,410 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   // ITEM DE COMMANDE
   // ============================================
 
-  Widget _buildOrderItem(dynamic item) {
+  Widget _buildOrderSellerGroup(
+    OrderSellerGroup group,
+    String currency,
+    int orderId,
+  ) {
+    final seller = group.seller;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 60,
-              height: 60,
-              child: item.productImage != null &&
-                      item.productImage!.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: item.productImage!,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: AppColors.surface,
-                        child: const Center(
-                          child: SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              color: AppColors.primary,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.storefront_outlined,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              group.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
+                          if (seller?.isVerified == true) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.verified,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        group.statusLabel,
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
                         ),
                       ),
-                      errorWidget: (context, url, error) => Container(
-                        color: AppColors.surface,
-                        child: const Icon(
-                          Icons.image_outlined,
-                          size: 25,
-                          color: AppColors.textLight,
-                        ),
-                      ),
-                    )
-                  : Container(
-                      color: AppColors.surface,
-                      child: const Icon(
-                        Icons.image_outlined,
-                        size: 25,
-                        color: AppColors.textLight,
-                      ),
-                    ),
-            ),
-          ),
-
-          const SizedBox(width: 10),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.fullName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    ],
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(width: 8),
                 Text(
-                  '${item.quantity} x ${item.formattedPrice}',
+                  '${group.subtotal.toStringAsFixed(0)} $currency',
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
                   ),
                 ),
               ],
             ),
           ),
+          if (group.shipments.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ...group.shipments.map(
+              (shipment) => _buildShipmentCard(shipment, group.items, currency),
+            ),
+          ],
+          const SizedBox(height: 10),
+          ...group.items.map((item) => _buildOrderItem(orderId, item)),
+        ],
+      ),
+    );
+  }
 
+  Widget _buildShipmentCard(
+    OrderShipment shipment,
+    List<OrderItem> items,
+    String currency,
+  ) {
+    final shipmentItems = items
+        .where((item) => shipment.itemIds.contains(item.id))
+        .toList(growable: false);
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderColor.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.local_shipping_outlined,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  shipment.label,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                shipment.statusLabel,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           Text(
-            item.formattedSubtotal,
+            'Frais de livraison : ${shipment.shippingFee == 0 ? 'Gratuite' : '${shipment.shippingFee.toStringAsFixed(0)} $currency'}',
             style: const TextStyle(
               fontFamily: 'Poppins',
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
+              fontSize: 10,
+              color: AppColors.textSecondary,
             ),
           ),
+          if (shipment.estimatedDeliveryAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Livraison estimée avant le ${shipment.estimatedDeliveryAt!.day}/${shipment.estimatedDeliveryAt!.month}/${shipment.estimatedDeliveryAt!.year}',
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (shipment.shippedAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Expédié le ${_formatShipmentDate(shipment.shippedAt!)}',
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (shipment.deliveredAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Livré le ${_formatShipmentDate(shipment.deliveredAt!)}',
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (shipmentItems.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Articles : ${shipmentItems.map((item) => item.productName).join(', ')}',
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (shipment.carrier != null || shipment.trackingNumber != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              [
+                if (shipment.carrier != null) shipment.carrier!,
+                if (shipment.trackingNumber != null)
+                  'Suivi : ${shipment.trackingNumber}',
+              ].join(' • '),
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+          if (shipment.trackingUrl != null) ...[
+            const SizedBox(height: 3),
+            TextButton.icon(
+              onPressed: () => _openShipmentTrackingUrl(shipment.trackingUrl!),
+              icon: const Icon(Icons.open_in_new, size: 13),
+              label: const Text('Suivre ce colis'),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppColors.primary,
+                textStyle: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          ShipmentGpsTrackingCard(
+            orderId: widget.orderId,
+            shipmentId: shipment.id,
+            shipmentStatus: shipment.status,
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatShipmentDate(DateTime date) =>
+      '${date.day}/${date.month}/${date.year}';
+
+  Future<void> _openShipmentTrackingUrl(String value) async {
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Lien de suivi invalide.')));
+      return;
+    }
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!mounted) return;
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir le lien de suivi.')),
+      );
+    }
+  }
+
+  Widget _buildOrderItem(int orderId, OrderItem item) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 60,
+                  height: 60,
+                  child:
+                      item.productImage != null && item.productImage!.isNotEmpty
+                      ? CachedNetworkImage(
+                          imageUrl: item.productImage!,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                            color: AppColors.surface,
+                            child: const Center(
+                              child: SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.5,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          errorWidget: (context, url, error) => Container(
+                            color: AppColors.surface,
+                            child: const Icon(
+                              Icons.image_outlined,
+                              size: 25,
+                              color: AppColors.textLight,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: AppColors.surface,
+                          child: const Icon(
+                            Icons.image_outlined,
+                            size: 25,
+                            color: AppColors.textLight,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.fullName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${item.quantity} x ${item.formattedPrice}',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                item.formattedSubtotal,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          if (item.returnRequests.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            ...item.returnRequests.map(
+              (request) => Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  'Retour x${request.quantity} : ${request.statusLabel}'
+                  ' — ${request.reason}'
+                  '${request.reviewNote == null ? '' : ' — ${request.reviewNote}'}',
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (item.refundDisplayLabel case final refundLabel?) ...[
+            const SizedBox(height: 5),
+            Text(
+              refundLabel,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.success,
+              ),
+            ),
+          ],
+          if (item.canCancel || item.canReturn) ...[
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (item.canCancel)
+                  TextButton(
+                    onPressed: () => _showItemCancelDialog(orderId, item),
+                    child: const Text('Annuler cet article'),
+                  ),
+                if (item.canReturn)
+                  TextButton(
+                    onPressed: () => _showItemReturnDialog(orderId, item),
+                    child: Text(
+                      'Demander un retour (${item.returnableQuantity})',
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -720,8 +1049,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               color: isGreen
                   ? AppColors.success
                   : isBold
-                      ? AppColors.primary
-                      : AppColors.textPrimary,
+                  ? AppColors.primary
+                  : AppColors.textPrimary,
             ),
           ),
         ),
@@ -806,8 +1135,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     SnackBar(
                       content: const Text(
                         'Commande annulée',
-                        style:
-                            TextStyle(fontFamily: 'Poppins', fontSize: 13),
+                        style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
                       ),
                       backgroundColor: AppColors.textPrimary,
                       behavior: SnackBarBehavior.floating,
@@ -851,11 +1179,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   // ============================================
-  // DIALOG DE RETOUR
+  // DIALOG D'ANNULATION D'UN ARTICLE
   // ============================================
 
-  void _showReturnDialog(Order order) {
-    showDialog(
+  Future<void> _showItemCancelDialog(int orderId, OrderItem item) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -864,7 +1192,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             borderRadius: BorderRadius.circular(20),
           ),
           title: const Text(
-            'Retourner la commande ?',
+            'Annuler cet article ?',
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 18,
@@ -873,7 +1201,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
           ),
           content: const Text(
-            'Vous disposez de 7 jours pour retourner votre commande.',
+            'Seul cet article sera annulé. Les autres articles et colis resteront inchangés.',
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 14,
@@ -892,23 +1220,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ),
             ElevatedButton(
-              onPressed: () async {
-                Navigator.of(dialogContext).pop();
-                final provider = context.read<OrderProvider>();
-                await provider.returnOrder(order.id, 'Retour client');
-                if (mounted) {
-                  await _loadOrder();
-                }
-              },
+              onPressed: () => Navigator.of(dialogContext).pop(true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.warning,
+                backgroundColor: AppColors.error,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
               child: const Text(
-                'Confirmer',
+                'Annuler l’article',
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontWeight: FontWeight.bold,
@@ -919,5 +1240,140 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         );
       },
     );
+    if (confirmed != true || !mounted) return;
+
+    final provider = context.read<OrderProvider>();
+    final success = await provider.cancelOrderItem(
+      orderId,
+      item.id,
+      'Annulation demandée par le client',
+    );
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Article annulé.'
+              : provider.errorMessage ?? 'Annulation impossible.',
+        ),
+      ),
+    );
+    if (success) await _loadOrder();
+  }
+
+  Future<void> _showItemReturnDialog(int orderId, OrderItem item) async {
+    final reasonController = TextEditingController();
+    var quantity = item.returnableQuantity;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'Demander un retour',
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Envoyez votre demande dans les 7 jours suivant la livraison. La boutique l’examinera ; aucun remboursement n’est déclenché automatiquement.',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<int>(
+                initialValue: quantity,
+                decoration: const InputDecoration(labelText: 'Quantité'),
+                items: List.generate(
+                  item.returnableQuantity,
+                  (index) => DropdownMenuItem(
+                    value: index + 1,
+                    child: Text('${index + 1}'),
+                  ),
+                ),
+                onChanged: (value) {
+                  if (value != null) {
+                    setDialogState(() => quantity = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonController,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  labelText: 'Motif du retour',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Retour'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final reason = reasonController.text.trim();
+                if (reason.length < 3) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Veuillez préciser le motif du retour.'),
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.of(dialogContext).pop();
+                final provider = context.read<OrderProvider>();
+                final success = await provider.returnOrderItem(
+                  orderId,
+                  item.id,
+                  quantity: quantity,
+                  reason: reason,
+                );
+                if (!mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? 'Demande de retour transmise à la boutique.'
+                          : provider.errorMessage ??
+                                'Impossible de transmettre la demande.',
+                    ),
+                  ),
+                );
+                if (success) await _loadOrder();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.warning,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Envoyer la demande'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reasonController.dispose();
   }
 }

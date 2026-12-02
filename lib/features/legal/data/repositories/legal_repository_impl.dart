@@ -54,9 +54,13 @@ class LegalRepositoryImpl implements LegalRepository {
   Future<LegalDocument?> getDocumentByType(String type) async {
     try {
       final document = await _legalApi.getDocumentByType(type);
-      return document;
+      return document ?? await _localDataSource.getCachedDocumentByType(type);
     } catch (e) {
-      return await _localDataSource.getCachedDocumentByType(type);
+      final cachedDocument = await _localDataSource.getCachedDocumentByType(
+        type,
+      );
+      if (cachedDocument != null) return cachedDocument;
+      rethrow;
     }
   }
 
