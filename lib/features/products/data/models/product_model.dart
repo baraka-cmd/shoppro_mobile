@@ -32,6 +32,7 @@ class ProductModel extends Product {
     super.barcode,
     super.category,
     super.brand,
+    super.sellerId,
     super.seller,
     super.images,
     super.mainImage,
@@ -89,6 +90,7 @@ class ProductModel extends Product {
       brand: json['brand'] is Map<String, dynamic>
           ? BrandModel.fromJson(json['brand'] as Map<String, dynamic>)
           : null,
+      sellerId: _parseNullableInt(json['seller_id']),
       seller: json['seller'] is Map
           ? SellerSummaryModel.fromJson(
               Map<String, dynamic>.from(json['seller'] as Map),
@@ -148,6 +150,7 @@ class ProductModel extends Product {
           ? (category as CategoryModel).toJson()
           : null,
       'brand': brand is BrandModel ? (brand as BrandModel).toJson() : null,
+      'seller_id': sellerId,
       'seller': seller == null
           ? null
           : SellerSummaryModel.fromEntity(seller!).toJson(),
@@ -196,6 +199,7 @@ class ProductModel extends Product {
       barcode: product.barcode,
       category: product.category,
       brand: product.brand,
+      sellerId: product.sellerId,
       seller: product.seller,
       images: product.images,
       mainImage: product.mainImage,

@@ -25,7 +25,6 @@ import '../widgets/admin_scaffold.dart';
 import '../widgets/admin_loading_state.dart';
 import '../widgets/admin_error_state.dart';
 import '../widgets/admin_empty_state.dart';
-import '../widgets/admin_confirm_dialog.dart';
 
 // ============================================
 // PAGE PRINCIPALE
@@ -112,6 +111,18 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
 
         return Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context)
+                      .pushNamed(AppRoutes.adminNotificationCampaigns),
+                  icon: const Icon(Icons.campaign_outlined, size: 18),
+                  label: const Text('Gérer les campagnes'),
+                ),
+              ),
+            ),
             // ============================================
             // STATISTIQUES + ACTIONS
             // ============================================

@@ -55,6 +55,8 @@ class AdminOrdersScreen extends StatefulWidget {
 // ============================================
 
 class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
   // ============================================
   // INIT
   // ============================================
@@ -63,8 +65,16 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AdminOrderProvider>().loadOrders();
+      final provider = context.read<AdminOrderProvider>();
+      provider.loadOrders();
+      provider.loadSellersWithOrders();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   // ============================================
@@ -100,10 +110,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         if (provider.isLoading) {
           return const SingleChildScrollView(
             padding: EdgeInsets.all(16),
-            child: AdminLoadingState(
-              type: AdminLoadingType.list,
-              itemCount: 6,
-            ),
+            child: AdminLoadingState(type: AdminLoadingType.list, itemCount: 6),
           );
         }
 
@@ -122,6 +129,8 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             // ============================================
             // FILTRES PAR STATUT (CHIPS SCROLLABLES)
             // ============================================
+            _buildSellerFilter(provider),
+            _buildSearchAndPaymentFilter(provider),
             _buildStatusTabs(provider),
 
             const SizedBox(height: 8),
@@ -149,8 +158,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             // ============================================
             // PAGINATION SIMPLE
             // ============================================
-            if (provider.orders.isNotEmpty)
-              _buildPagination(provider),
+            if (provider.orders.isNotEmpty) _buildPagination(provider),
           ],
         );
       },
@@ -161,13 +169,127 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   // FILTRES PAR STATUT
   // ============================================
 
+  Widget _buildSellerFilter(AdminOrderProvider provider) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<int?>(
+            initialValue: provider.filterSellerId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Filtrer par vendeur',
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text('Tous les vendeurs'),
+              ),
+              ...provider.sellersWithOrders.map(
+                (seller) => DropdownMenuItem<int?>(
+                  value: seller.id,
+                  child: Text(
+                    seller.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+            onChanged: provider.isLoadingSellers
+                ? null
+                : provider.filterBySeller,
+          ),
+          if (provider.sellerLoadError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 4),
+              child: Text(
+                'Les vendeurs n’ont pas pu être chargés : ${provider.sellerLoadError}',
+                style: const TextStyle(fontSize: 11, color: AppColors.error),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchAndPaymentFilter(AdminOrderProvider provider) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        children: [
+          TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: provider.search,
+            decoration: InputDecoration(
+              hintText: 'Rechercher une commande ou un client',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchController.clear();
+                        provider.search('');
+                      },
+                    ),
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String?>(
+            initialValue: provider.filterPaymentStatus,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Filtrer par paiement',
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text('Tous les paiements'),
+              ),
+              DropdownMenuItem<String?>(
+                value: 'pending',
+                child: Text('En attente'),
+              ),
+              DropdownMenuItem<String?>(value: 'paid', child: Text('Payés')),
+              DropdownMenuItem<String?>(
+                value: 'failed',
+                child: Text('Échoués'),
+              ),
+              DropdownMenuItem<String?>(
+                value: 'refunded',
+                child: Text('Remboursés'),
+              ),
+              DropdownMenuItem<String?>(
+                value: 'partially_refunded',
+                child: Text('Partiellement remboursés'),
+              ),
+            ],
+            onChanged: provider.filterByPaymentStatus,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatusTabs(AdminOrderProvider provider) {
     final tabs = [
       {'label': 'Toutes', 'status': null},
       {'label': 'En attente', 'status': 'pending'},
       {'label': 'Confirmées', 'status': 'confirmed'},
+      {'label': 'En préparation', 'status': 'processing'},
       {'label': 'Expédiées', 'status': 'shipped'},
       {'label': 'Livrées', 'status': 'delivered'},
+      {'label': 'Retournées', 'status': 'returned'},
+      {'label': 'Remboursées', 'status': 'refunded'},
       {'label': 'Annulées', 'status': 'cancelled'},
     ];
 
@@ -179,7 +301,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         itemCount: tabs.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        separatorBuilder: (context, index) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
           final tab = tabs[index];
           final isSelected = provider.filterStatus == tab['status'];
@@ -188,7 +310,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             color: isSelected ? AppColors.primary : AppColors.surfaceAlt,
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
-              onTap: () => provider.filterByStatus(tab['status'] as String?),
+              onTap: () => provider.filterByStatus(tab['status']),
               borderRadius: BorderRadius.circular(20),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -488,9 +610,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.borderColor),
-        ),
+        border: Border(top: BorderSide(color: AppColors.borderColor)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -522,13 +642,15 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   // ============================================
 
   void _navigateToDetail(dynamic order) {
-    Navigator.of(context).pushNamed(
-      AppRoutes.adminOrderDetail,
-      arguments: {'order_id': order.id},
-    );
+    Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.adminOrderDetail, arguments: {'order_id': order.id});
   }
 
-  Future<void> _confirmCancelOrder(AdminOrderProvider provider, dynamic order) async {
+  Future<void> _confirmCancelOrder(
+    AdminOrderProvider provider,
+    dynamic order,
+  ) async {
     final result = await AdminConfirmDialog.show(
       context: context,
       title: 'Annuler cette commande ?',

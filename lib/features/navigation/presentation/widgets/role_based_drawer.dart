@@ -173,6 +173,8 @@ class RoleBasedDrawer extends StatelessWidget {
     switch (role) {
       case UserRole.admin:
         return _buildAdminMenu(context);
+      case UserRole.adminStaff:
+        return _buildAdminStaffMenu(context);
       case UserRole.seller:
         return _buildSellerMenu(context);
       case UserRole.deliveryDriver:
@@ -276,6 +278,38 @@ class RoleBasedDrawer extends StatelessWidget {
           icon: Icons.delivery_dining,
           title: 'Espace livreur',
           route: AppRoutes.driverDashboard,
+          color: AppColors.primary,
+        ),
+    ];
+  }
+
+  List<Widget> _buildAdminStaffMenu(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final permissions = user?.permissions ?? const <String>[];
+    return [
+      _buildSectionLabel('GESTION AUTORISÉE'),
+      if (permissions.contains('admin.sellers.view'))
+        _buildDrawerItem(
+          context: context,
+          icon: Icons.store_mall_directory_outlined,
+          title: 'Vendeurs et boutiques',
+          route: AppRoutes.adminSellers,
+          color: AppColors.primary,
+        ),
+      if (permissions.contains('admin.kyc.view'))
+        _buildDrawerItem(
+          context: context,
+          icon: Icons.verified_user_outlined,
+          title: 'Vérifications KYC',
+          route: AppRoutes.adminKyc,
+          color: AppColors.primary,
+        ),
+      if (permissions.contains('admin.users.view'))
+        _buildDrawerItem(
+          context: context,
+          icon: Icons.people_outline,
+          title: 'Utilisateurs',
+          route: AppRoutes.adminUsers,
           color: AppColors.primary,
         ),
     ];
@@ -669,6 +703,7 @@ class RoleBasedDrawer extends StatelessWidget {
   Color _getColorForRole(UserRole role) {
     switch (role) {
       case UserRole.admin:
+      case UserRole.adminStaff:
         return AppColors.primaryDark;
       case UserRole.seller:
         return AppColors.warning;

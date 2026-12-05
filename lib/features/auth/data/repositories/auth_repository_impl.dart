@@ -28,11 +28,9 @@ class AuthRepositoryImpl implements AuthRepository {
   static const String _tokenKey = 'auth_token';
   static const String _userKey = 'user_data';
 
-  AuthRepositoryImpl({
-    AuthApi? authApi,
-    FlutterSecureStorage? secureStorage,
-  })  : _authApi = authApi ?? AuthApi(),
-        _secureStorage = secureStorage ?? const FlutterSecureStorage();
+  AuthRepositoryImpl({AuthApi? authApi, FlutterSecureStorage? secureStorage})
+    : _authApi = authApi ?? AuthApi(),
+      _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   // ============================================
   // INSCRIPTION
@@ -67,6 +65,14 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  @override
+  Future<User> registerSeller({
+    required Map<String, dynamic> sellerData,
+  }) async {
+    final response = await _authApi.registerSeller(sellerData: sellerData);
+    return _handleAuthResponse(response);
+  }
+
   // ============================================
   // CONNEXION
   // ============================================
@@ -91,8 +97,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    final refreshToken = await _secureStorage.read(key: 'refresh_token');
     try {
-      await _authApi.logout();
+      await _authApi.logout(refreshToken: refreshToken);
     } finally {
       await deleteToken();
       await deleteStoredUser();
@@ -136,6 +143,8 @@ class AuthRepositoryImpl implements AuthRepository {
       newPassword: newPassword,
       newPasswordConfirmation: newPasswordConfirmation,
     );
+    await deleteToken();
+    await deleteStoredUser();
   }
 
   @override
@@ -158,7 +167,7 @@ class AuthRepositoryImpl implements AuthRepository {
       }
       return null;
     } catch (e) {
-      debugPrint('Erreur getStoredUser: $e');
+      debugPrint('Erreur lors de la lecture du profil sauvegardé.');
       return null;
     }
   }
@@ -200,6 +209,10 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> deleteToken() async {
     await _secureStorage.delete(key: _tokenKey);
+    await _secureStorage.delete(key: 'refresh_token');
+    await _secureStorage.delete(key: 'token_expiry');
+    await _secureStorage.delete(key: 'token_issued_at');
+    await _secureStorage.delete(key: 'token_data');
   }
 
   // ============================================
@@ -253,7 +266,7 @@ class AuthRepositoryImpl implements AuthRepository {
     // Sauvegarder le token
     if (token != null && token.isNotEmpty) {
       await saveToken(token);
-      debugPrint('✅ Token sauvegardé: ${token.substring(0, 15)}...');
+      debugPrint('✅ Token sauvegardé.');
     } else {
       debugPrint('⚠️ Aucun token trouvé dans la réponse');
     }

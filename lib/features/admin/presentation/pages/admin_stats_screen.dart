@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 // Core
 import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Providers (même feature admin)
 import '../providers/admin_stats_provider.dart';
@@ -92,6 +93,10 @@ class _AdminStatsScreenState extends State<AdminStatsScreen> {
   Widget _buildContent() {
     return Consumer<AdminStatsProvider>(
       builder: (context, provider, child) {
+        final user = context.watch<AuthProvider>().user;
+        final canExport =
+            user?.isAdmin == true ||
+            user?.permissions.contains('admin.reports.export') == true;
         if (provider.isLoading || provider.isGenerating) {
           return const SingleChildScrollView(
             padding: EdgeInsets.all(16),
@@ -128,7 +133,7 @@ class _AdminStatsScreenState extends State<AdminStatsScreen> {
                 // ============================================
                 // SÉLECTEUR DE PÉRIODE (SCROLLABLE HORIZONTAL)
                 // ============================================
-                _buildPeriodSelector(provider),
+                _buildPeriodSelector(provider, canExport),
 
                 const SizedBox(height: 16),
 
@@ -183,7 +188,10 @@ class _AdminStatsScreenState extends State<AdminStatsScreen> {
   // SÉLECTEUR DE PÉRIODE (SCROLLABLE)
   // ============================================
 
-  Widget _buildPeriodSelector(AdminStatsProvider provider) {
+  Widget _buildPeriodSelector(
+    AdminStatsProvider provider,
+    bool canExport,
+  ) {
     final periods = [
       {'label': "Aujourd'hui", 'period': 'today'},
       {'label': '7 jours', 'period': 'last_7_days'},
@@ -196,10 +204,10 @@ class _AdminStatsScreenState extends State<AdminStatsScreen> {
       height: 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: periods.length + 1, // +1 pour le bouton Export
+        itemCount: periods.length + (canExport ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
-          if (index == periods.length) {
+          if (canExport && index == periods.length) {
             // Bouton Export à la fin
             return _buildExportButton(provider);
           }

@@ -40,6 +40,17 @@ enum SellerKycStatus {
   }
 }
 
+const sellerShopCategoryLabels = <String, String>{
+  'fashion': 'Mode et vêtements',
+  'phones_accessories': 'Téléphones et accessoires',
+  'computing': 'Informatique',
+  'electronics': 'Électronique',
+  'home_decor': 'Maison et décoration',
+  'beauty': 'Beauté et soins',
+  'food': 'Alimentation',
+  'other': 'Autres',
+};
+
 // ============================================
 // ENTITÉ PRINCIPALE : SellerProfile
 // ============================================
@@ -56,6 +67,8 @@ class SellerProfile {
   // ============================================
   final String shopName;
   final String shopSlug;
+  final String? shopCategory;
+  final String? sellerType;
   final String? description;
   final String? logo;
   final String? logoUrl;
@@ -79,6 +92,8 @@ class SellerProfile {
   final DateTime? kycVerifiedAt;
   final String? kycVerifiedAtFormatted;
   final String? kycRejectionReason;
+  final String? kycSubmissionStatus;
+  final String? kycFeedback;
 
   // ============================================
   // FINANCE
@@ -100,6 +115,7 @@ class SellerProfile {
   final int productsCount;
   final int ordersCount;
   final int salesCount;
+  final int shippedOrdersCount;
   final int reviewsCount;
   final double averageRating;
   final String averageRatingFormatted;
@@ -134,6 +150,8 @@ class SellerProfile {
     required this.userId,
     required this.shopName,
     required this.shopSlug,
+    this.shopCategory,
+    this.sellerType,
     this.description,
     this.logo,
     this.logoUrl,
@@ -149,6 +167,8 @@ class SellerProfile {
     this.kycVerifiedAt,
     this.kycVerifiedAtFormatted,
     this.kycRejectionReason,
+    this.kycSubmissionStatus,
+    this.kycFeedback,
     this.commissionRate = 10,
     this.balance = 0,
     this.balanceFormatted = '0 FCFA',
@@ -162,6 +182,7 @@ class SellerProfile {
     this.productsCount = 0,
     this.ordersCount = 0,
     this.salesCount = 0,
+    this.shippedOrdersCount = 0,
     this.reviewsCount = 0,
     this.averageRating = 0,
     this.averageRatingFormatted = '0.0/5',
@@ -183,6 +204,13 @@ class SellerProfile {
   bool get isKycPending => kycStatus == SellerKycStatus.pending;
   bool get isKycVerified => kycStatus == SellerKycStatus.verified;
   bool get isKycRejected => kycStatus == SellerKycStatus.rejected;
+  String get shopCategoryLabel =>
+      sellerShopCategoryLabels[shopCategory] ?? (shopCategory ?? '');
+  String get sellerTypeLabel => switch (sellerType) {
+    'individual' => 'Particulier',
+    'business' => 'Entreprise',
+    _ => '',
+  };
 
   /// Le vendeur peut-il re-soumettre son KYC ?
   bool get canSubmitKyc => isKycPending || isKycRejected;
@@ -283,6 +311,8 @@ class SellerProfile {
     int? userId,
     String? shopName,
     String? shopSlug,
+    String? shopCategory,
+    String? sellerType,
     String? description,
     String? logo,
     String? logoUrl,
@@ -298,6 +328,8 @@ class SellerProfile {
     DateTime? kycVerifiedAt,
     String? kycVerifiedAtFormatted,
     String? kycRejectionReason,
+    String? kycSubmissionStatus,
+    String? kycFeedback,
     double? commissionRate,
     double? balance,
     String? balanceFormatted,
@@ -311,6 +343,7 @@ class SellerProfile {
     int? productsCount,
     int? ordersCount,
     int? salesCount,
+    int? shippedOrdersCount,
     int? reviewsCount,
     double? averageRating,
     String? averageRatingFormatted,
@@ -329,6 +362,8 @@ class SellerProfile {
       userId: userId ?? this.userId,
       shopName: shopName ?? this.shopName,
       shopSlug: shopSlug ?? this.shopSlug,
+      shopCategory: shopCategory ?? this.shopCategory,
+      sellerType: sellerType ?? this.sellerType,
       description: description ?? this.description,
       logo: logo ?? this.logo,
       logoUrl: logoUrl ?? this.logoUrl,
@@ -345,6 +380,8 @@ class SellerProfile {
       kycVerifiedAtFormatted:
           kycVerifiedAtFormatted ?? this.kycVerifiedAtFormatted,
       kycRejectionReason: kycRejectionReason ?? this.kycRejectionReason,
+      kycSubmissionStatus: kycSubmissionStatus ?? this.kycSubmissionStatus,
+      kycFeedback: kycFeedback ?? this.kycFeedback,
       commissionRate: commissionRate ?? this.commissionRate,
       balance: balance ?? this.balance,
       balanceFormatted: balanceFormatted ?? this.balanceFormatted,
@@ -360,6 +397,7 @@ class SellerProfile {
       productsCount: productsCount ?? this.productsCount,
       ordersCount: ordersCount ?? this.ordersCount,
       salesCount: salesCount ?? this.salesCount,
+      shippedOrdersCount: shippedOrdersCount ?? this.shippedOrdersCount,
       reviewsCount: reviewsCount ?? this.reviewsCount,
       averageRating: averageRating ?? this.averageRating,
       averageRatingFormatted:

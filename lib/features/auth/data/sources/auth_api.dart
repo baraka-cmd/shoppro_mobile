@@ -35,6 +35,7 @@ class AuthApi {
       final response = await _dio.post(
         ApiConstants.register,
         data: {
+          'account_type': 'client',
           'name': name,
           'email': email,
           'password': password,
@@ -44,6 +45,39 @@ class AuthApi {
       );
 
       // ✅ Conversion robuste de la réponse
+      return _parseResponse(response.data);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> registerSeller({
+    required Map<String, dynamic> sellerData,
+  }) async {
+    try {
+      final requestData = Map<String, dynamic>.from(sellerData);
+      var includesFiles = false;
+      for (final entry in const {
+        'id_document_path': 'id_document',
+        'business_license_path': 'business_license',
+      }.entries) {
+        final path = requestData.remove(entry.key);
+        if (path is String && path.isNotEmpty) {
+          requestData[entry.value] = await MultipartFile.fromFile(
+            path,
+            filename: path.split(RegExp(r'[\\/]')).last,
+          );
+          includesFiles = true;
+        }
+      }
+
+      final response = await _dio.post(
+        ApiConstants.registerSeller,
+        data: includesFiles ? FormData.fromMap(requestData) : requestData,
+        options: includesFiles
+            ? Options(contentType: 'multipart/form-data')
+            : null,
+      );
       return _parseResponse(response.data);
     } on DioException catch (e) {
       throw _handleError(e);
@@ -79,9 +113,15 @@ class AuthApi {
   // DÉCONNEXION
   // ============================================
 
-  Future<void> logout() async {
+  Future<void> logout({String? refreshToken}) async {
     try {
-      await _dio.post(ApiConstants.logout);
+      await _dio.post(
+        ApiConstants.logout,
+        data: {
+          if (refreshToken != null && refreshToken.isNotEmpty)
+            'refresh_token': refreshToken,
+        },
+      );
     } on DioException catch (e) {
       throw _handleError(e);
     }

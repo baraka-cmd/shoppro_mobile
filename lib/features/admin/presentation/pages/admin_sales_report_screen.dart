@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 // Core
 import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Providers (même feature admin)
 import '../providers/admin_stats_provider.dart';
@@ -90,6 +91,10 @@ class _AdminSalesReportScreenState extends State<AdminSalesReportScreen> {
   Widget _buildContent() {
     return Consumer<AdminStatsProvider>(
       builder: (context, provider, child) {
+        final user = context.watch<AuthProvider>().user;
+        final canExport =
+            user?.isAdmin == true ||
+            user?.permissions.contains('admin.reports.export') == true;
         if (provider.isLoading || provider.isGenerating) {
           return const SingleChildScrollView(
             padding: EdgeInsets.all(16),
@@ -121,7 +126,7 @@ class _AdminSalesReportScreenState extends State<AdminSalesReportScreen> {
               // ============================================
               // PÉRIODE + EXPORT
               // ============================================
-              _buildPeriodHeader(provider),
+              _buildPeriodHeader(provider, canExport),
 
               const SizedBox(height: 16),
 
@@ -161,7 +166,7 @@ class _AdminSalesReportScreenState extends State<AdminSalesReportScreen> {
   // EN-TÊTE : PÉRIODE + EXPORT
   // ============================================
 
-  Widget _buildPeriodHeader(AdminStatsProvider provider) {
+  Widget _buildPeriodHeader(AdminStatsProvider provider, bool canExport) {
     return Column(
       children: [
         // Période
@@ -193,29 +198,30 @@ class _AdminSalesReportScreenState extends State<AdminSalesReportScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        // Boutons Export
-        Row(
-          children: [
-            Expanded(
-              child: _buildExportButton(
-                label: 'CSV',
-                icon: Icons.table_chart_outlined,
-                color: AppColors.success,
-                onTap: () => provider.exportCurrentReportToCsv(),
+        if (canExport) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildExportButton(
+                  label: 'CSV',
+                  icon: Icons.table_chart_outlined,
+                  color: AppColors.success,
+                  onTap: () => provider.exportCurrentReportToCsv(),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildExportButton(
-                label: 'JSON',
-                icon: Icons.code,
-                color: AppColors.primary,
-                onTap: () => provider.exportCurrentReportToJson(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildExportButton(
+                  label: 'JSON',
+                  icon: Icons.code,
+                  color: AppColors.primary,
+                  onTap: () => provider.exportCurrentReportToJson(),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -624,9 +630,14 @@ class _AdminSalesReportScreenState extends State<AdminSalesReportScreen> {
                 color: AppColors.success,
               ),
               _buildRatePill(
-                label: 'Conversion',
-                value: report.conversionRateFormatted,
+                label: 'Commandes payées',
+                value: '${report.paidOrdersRate.toStringAsFixed(1)}%',
                 color: AppColors.info,
+              ),
+              _buildRatePill(
+                label: 'Commandes annulées',
+                value: '${report.cancelledOrdersRate.toStringAsFixed(1)}%',
+                color: AppColors.error,
               ),
               _buildRatePill(
                 label: 'Articles/cmd',

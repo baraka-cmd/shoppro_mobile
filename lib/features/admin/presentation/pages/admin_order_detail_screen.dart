@@ -29,8 +29,7 @@ class AdminOrderDetailScreen extends StatefulWidget {
   const AdminOrderDetailScreen({super.key, required this.orderId});
 
   @override
-  State<AdminOrderDetailScreen> createState() =>
-      _AdminOrderDetailScreenState();
+  State<AdminOrderDetailScreen> createState() => _AdminOrderDetailScreenState();
 }
 
 class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
@@ -47,10 +46,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
       duration: const Duration(milliseconds: 350),
     );
 
-    _fadeIn = CurvedAnimation(
-      parent: _entryController,
-      curve: Curves.easeOut,
-    );
+    _fadeIn = CurvedAnimation(parent: _entryController, curve: Curves.easeOut);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadOrderDetail();
@@ -102,10 +98,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
   // APPBAR NATIVE
   // ============================================
 
-  PreferredSizeWidget _buildAppBar(
-    AdminOrderProvider provider,
-    Order? order,
-  ) {
+  PreferredSizeWidget _buildAppBar(AdminOrderProvider provider, Order? order) {
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
@@ -163,10 +156,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
                     color: AppColors.primary,
                   ),
                 )
-              : const Icon(
-                  Icons.refresh,
-                  color: AppColors.textPrimary,
-                ),
+              : const Icon(Icons.refresh, color: AppColors.textPrimary),
           onPressed: provider.isUpdating ? null : _reload,
         ),
         const SizedBox(width: 4),
@@ -317,11 +307,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
     return Expanded(
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 16,
-            color: AppColors.textSecondary,
-          ),
+          Icon(icon, size: 16, color: AppColors.textSecondary),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -394,9 +380,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.borderColor.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: AppColors.borderColor.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -577,6 +561,23 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
                     color: AppColors.textPrimary,
                   ),
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  item.sellerIdentityKnown
+                      ? (item.seller?.shopName.isNotEmpty == true
+                            ? item.seller!.shopName
+                            : item.sellerId == null
+                            ? 'Vendeur ShopPro'
+                            : 'Vendeur #${item.sellerId}')
+                      : 'Propriétaire indisponible',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 if (item.hasVariant) ...[
                   const SizedBox(height: 2),
                   Text(
@@ -650,8 +651,8 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
               color: isGreen
                   ? AppColors.success
                   : isTotal
-                      ? AppColors.primary
-                      : AppColors.textPrimary,
+                  ? AppColors.primary
+                  : AppColors.textPrimary,
             ),
           ),
         ),
@@ -663,10 +664,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
   // ACCORDÉON : TIMELINE
   // ============================================
 
-  Widget _buildTimelineAccordion(
-    AdminOrderProvider provider,
-    Order order,
-  ) {
+  Widget _buildTimelineAccordion(AdminOrderProvider provider, Order order) {
     final timeline = _buildTimelineSteps(provider, order);
 
     return _buildAccordion(
@@ -823,8 +821,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 13,
-                      fontWeight:
-                          isActive ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                       color: isActive
                           ? AppColors.textPrimary
                           : AppColors.textLight,
@@ -853,223 +850,268 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen>
   // ============================================
 
   Widget _buildCustomerAccordion(Order order) {
-  final user = order.user;
+    final user = order.user;
 
-  return _buildAccordion(
-    title: 'Client',
-    icon: Icons.person_outline,
-    color: AppColors.success,
-    child: user == null
-        ? const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 15, color: AppColors.textLight),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Informations client non disponibles.',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                      color: AppColors.textLight,
+    return _buildAccordion(
+      title: 'Client',
+      icon: Icons.person_outline,
+      color: AppColors.success,
+      child: user == null
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 15,
+                    color: AppColors.textLight,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Informations client non disponibles.',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: AppColors.textLight,
+                      ),
                     ),
                   ),
-                ),
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (user.name.isNotEmpty)
+                  _buildDetailRow(
+                    icon: Icons.person_outline,
+                    label: 'Nom',
+                    value: user.name,
+                  ),
+                if (user.email.isNotEmpty)
+                  _buildDetailRow(
+                    icon: Icons.email_outlined,
+                    label: 'Email',
+                    value: user.email,
+                  ),
+                if (user.phone != null && user.phone!.isNotEmpty)
+                  _buildDetailRow(
+                    icon: Icons.phone_outlined,
+                    label: 'Téléphone',
+                    value: user.phone!,
+                  ),
+                if (user.id > 0)
+                  _buildDetailRow(
+                    icon: Icons.tag,
+                    label: 'ID client',
+                    value: '#${user.id}',
+                  ),
               ],
             ),
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (user.name.isNotEmpty)
-                _buildDetailRow(
-                  icon: Icons.person_outline,
-                  label: 'Nom',
-                  value: user.name,
-                ),
-              if (user.email.isNotEmpty)
-                _buildDetailRow(
-                  icon: Icons.email_outlined,
-                  label: 'Email',
-                  value: user.email,
-                ),
-              if (user.phone != null && user.phone!.isNotEmpty)
-                _buildDetailRow(
-                  icon: Icons.phone_outlined,
-                  label: 'Téléphone',
-                  value: user.phone!,
-                ),
-              if (user.id > 0)
-                _buildDetailRow(
-                  icon: Icons.tag,
-                  label: 'ID client',
-                  value: '#${user.id}',
-                ),
-            ],
-          ),
-  );
-}
+    );
+  }
 
   // ============================================
   // ACCORDÉON : LIVRAISON
   // ============================================
 
   Widget _buildShippingAccordion(Order order) {
-  final address = order.shippingAddress;
+    final address = order.shippingAddress;
 
-  return _buildAccordion(
-    title: 'Livraison',
-    icon: Icons.location_on_outlined,
-    color: AppColors.warning,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ✅ Adresse de livraison
-        if (address == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 15, color: AppColors.textLight),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Adresse de livraison non disponible.',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                      color: AppColors.textLight,
+    return _buildAccordion(
+      title: 'Livraison',
+      icon: Icons.location_on_outlined,
+      color: AppColors.warning,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ✅ Adresse de livraison
+          if (address == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 15,
+                    color: AppColors.textLight,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Adresse de livraison non disponible.',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: AppColors.textLight,
+                      ),
                     ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            if (address.fullName.isNotEmpty)
+              _buildDetailRow(
+                icon: Icons.person_outline,
+                label: 'Destinataire',
+                value: address.fullName,
+              ),
+            if (address.phone != null && address.phone!.isNotEmpty)
+              _buildDetailRow(
+                icon: Icons.phone_outlined,
+                label: 'Téléphone',
+                value: address.phone!,
+              ),
+            _buildDetailRow(
+              icon: Icons.location_on_outlined,
+              label: 'Adresse',
+              value: address.fullAddress,
+            ),
+          ],
+
+          const SizedBox(height: 12),
+
+          // ✅ Mode de livraison
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.info.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.local_shipping_outlined,
+                  size: 14,
+                  color: AppColors.info,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  (order.shippingMethod ?? 'Standard').toUpperCase(),
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.info,
                   ),
                 ),
               ],
             ),
-          )
-        else ...[
-          if (address.fullName.isNotEmpty)
+          ),
+
+          // ✅ Numéro de suivi (si disponible)
+          if (order.trackingNumber != null &&
+              order.trackingNumber!.isNotEmpty) ...[
+            const SizedBox(height: 12),
             _buildDetailRow(
-              icon: Icons.person_outline,
-              label: 'Destinataire',
-              value: address.fullName,
+              icon: Icons.confirmation_number_outlined,
+              label: 'N° de suivi',
+              value: order.trackingNumber!,
             ),
-          if (address.phone != null && address.phone!.isNotEmpty)
-            _buildDetailRow(
-              icon: Icons.phone_outlined,
-              label: 'Téléphone',
-              value: address.phone!,
+          ],
+
+          if (order.shipments.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Colis par vendeur',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
-          _buildDetailRow(
-            icon: Icons.location_on_outlined,
-            label: 'Adresse',
-            value: address.fullAddress,
+            const SizedBox(height: 6),
+            ...order.shipments.map(
+              (shipment) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shipment.label,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '${shipment.statusLabel}'
+                      '${shipment.trackingNumber == null ? '' : ' · ${shipment.trackingNumber}'}',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Ligne d'information (icône + label + valeur).
+  Widget _buildDetailRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceAlt,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 15, color: AppColors.textSecondary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 10,
+                    color: AppColors.textTertiary,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
-
-        const SizedBox(height: 12),
-
-        // ✅ Mode de livraison
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.info.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.local_shipping_outlined,
-                size: 14,
-                color: AppColors.info,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                (order.shippingMethod ?? 'Standard').toUpperCase(),
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.info,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // ✅ Numéro de suivi (si disponible)
-        if (order.trackingNumber != null &&
-            order.trackingNumber!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _buildDetailRow(
-            icon: Icons.confirmation_number_outlined,
-            label: 'N° de suivi',
-            value: order.trackingNumber!,
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-
-/// Ligne d'information (icône + label + valeur).
-Widget _buildDetailRow({
-  required IconData icon,
-  required String label,
-  required String value,
-}) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceAlt,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            icon,
-            size: 15,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 10,
-                  color: AppColors.textTertiary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
+      ),
+    );
+  }
   // ============================================
   // WIDGET ACCORDÉON GÉNÉRIQUE
   // ============================================
@@ -1196,10 +1238,10 @@ Widget _buildDetailRow({
                   onPressed: provider.isUpdating
                       ? null
                       : () => _executeAction(
-                            provider,
-                            actions.first['type'] as String,
-                            order,
-                          ),
+                          provider,
+                          actions.first['type'] as String,
+                          order,
+                        ),
                   icon: provider.isUpdating
                       ? const SizedBox(
                           width: 16,
@@ -1209,10 +1251,7 @@ Widget _buildDetailRow({
                             color: Colors.white,
                           ),
                         )
-                      : Icon(
-                          actions.first['icon'] as IconData,
-                          size: 18,
-                        ),
+                      : Icon(actions.first['icon'] as IconData, size: 18),
                   label: Text(
                     actions.first['shortLabel'] as String? ??
                         actions.first['label'] as String,
@@ -1251,10 +1290,10 @@ Widget _buildDetailRow({
                   onPressed: provider.isUpdating
                       ? null
                       : () => _showActionsSheet(
-                            provider,
-                            order,
-                            actions.sublist(1),
-                          ),
+                          provider,
+                          order,
+                          actions.sublist(1),
+                        ),
                 ),
               ),
             ],
@@ -1328,11 +1367,7 @@ Widget _buildDetailRow({
                   ),
                   onTap: () {
                     Navigator.pop(context);
-                    _executeAction(
-                      provider,
-                      action['type'] as String,
-                      order,
-                    );
+                    _executeAction(provider, action['type'] as String, order);
                   },
                 ),
               ),

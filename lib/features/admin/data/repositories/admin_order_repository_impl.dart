@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 
 // Entities (autres features)
 import '../../../orders/domain/entities/order.dart';
+import '../../domain/entities/admin_order_seller.dart';
 
 // Repositories interfaces (même feature admin)
 import '../../domain/repositories/admin_order_repository.dart';
@@ -31,7 +32,7 @@ import '../sources/admin_order_api.dart';
 
 // Ajouter l'import du OrderModel
 import '../../../orders/data/models/order_model.dart';
-
+import '../models/admin_order_seller_model.dart';
 
 // ============================================
 // CLASSE PRINCIPALE
@@ -51,7 +52,8 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   // CONSTRUCTEUR
   // ============================================
 
-  AdminOrderRepositoryImpl({AdminOrderApi? api}) : _api = api ?? AdminOrderApi();
+  AdminOrderRepositoryImpl({AdminOrderApi? api})
+    : _api = api ?? AdminOrderApi();
 
   // ============================================
   // LISTE ET RECHERCHE
@@ -64,6 +66,7 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
     String? status,
     String? paymentStatus,
     int? userId,
+    int? sellerId,
     String? searchQuery,
     DateTime? startDate,
     DateTime? endDate,
@@ -77,6 +80,7 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
         status: status,
         paymentStatus: paymentStatus,
         userId: userId,
+        sellerId: sellerId,
         searchQuery: searchQuery,
         startDate: startDate,
         endDate: endDate,
@@ -91,6 +95,19 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
       return [];
     } catch (e) {
       debugPrint('Erreur getOrders: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<AdminOrderSeller>> getSellersWithOrders() async {
+    try {
+      final sellers = await _api.getSellersWithOrders();
+      return sellers
+          .map(AdminOrderSellerModel.fromJson)
+          .toList(growable: false);
+    } catch (e) {
+      debugPrint('Erreur getSellersWithOrders: $e');
       rethrow;
     }
   }
@@ -113,7 +130,10 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   @override
   Future<List<Order>> getPendingOrders({int page = 1, int perPage = 20}) async {
     try {
-      final response = await _api.getPendingOrders(page: page, perPage: perPage);
+      final response = await _api.getPendingOrders(
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return _parseOrders(data);
@@ -126,9 +146,15 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   }
 
   @override
-  Future<List<Order>> getConfirmedOrders({int page = 1, int perPage = 20}) async {
+  Future<List<Order>> getConfirmedOrders({
+    int page = 1,
+    int perPage = 20,
+  }) async {
     try {
-      final response = await _api.getConfirmedOrders(page: page, perPage: perPage);
+      final response = await _api.getConfirmedOrders(
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return _parseOrders(data);
@@ -141,9 +167,15 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   }
 
   @override
-  Future<List<Order>> getProcessingOrders({int page = 1, int perPage = 20}) async {
+  Future<List<Order>> getProcessingOrders({
+    int page = 1,
+    int perPage = 20,
+  }) async {
     try {
-      final response = await _api.getProcessingOrders(page: page, perPage: perPage);
+      final response = await _api.getProcessingOrders(
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return _parseOrders(data);
@@ -158,7 +190,10 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   @override
   Future<List<Order>> getShippedOrders({int page = 1, int perPage = 20}) async {
     try {
-      final response = await _api.getShippedOrders(page: page, perPage: perPage);
+      final response = await _api.getShippedOrders(
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return _parseOrders(data);
@@ -171,9 +206,15 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   }
 
   @override
-  Future<List<Order>> getDeliveredOrders({int page = 1, int perPage = 20}) async {
+  Future<List<Order>> getDeliveredOrders({
+    int page = 1,
+    int perPage = 20,
+  }) async {
     try {
-      final response = await _api.getDeliveredOrders(page: page, perPage: perPage);
+      final response = await _api.getDeliveredOrders(
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return _parseOrders(data);
@@ -186,9 +227,15 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   }
 
   @override
-  Future<List<Order>> getCancelledOrders({int page = 1, int perPage = 20}) async {
+  Future<List<Order>> getCancelledOrders({
+    int page = 1,
+    int perPage = 20,
+  }) async {
     try {
-      final response = await _api.getCancelledOrders(page: page, perPage: perPage);
+      final response = await _api.getCancelledOrders(
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return _parseOrders(data);
@@ -201,7 +248,10 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   }
 
   @override
-  Future<List<Order>> getReturnedOrders({int page = 1, int perPage = 20}) async {
+  Future<List<Order>> getReturnedOrders({
+    int page = 1,
+    int perPage = 20,
+  }) async {
     return getOrders(status: 'returned', page: page, perPage: perPage);
   }
 
@@ -233,42 +283,40 @@ class AdminOrderRepositoryImpl implements AdminOrderRepository {
   // ============================================
 
   @override
-Future<Order?> getOrderById(int id) async {
-  try {
-    final response = await _api.getOrderById(id);
-    final data = response['data'];
-    if (data is Map<String, dynamic>) {
-      return _parseOrder(data);
+  Future<Order?> getOrderById(int id) async {
+    try {
+      final response = await _api.getOrderById(id);
+      final data = response['data'];
+      if (data is Map<String, dynamic>) {
+        return _parseOrder(data);
+      }
+      if (data is Map) {
+        return _parseOrder(Map<String, dynamic>.from(data));
+      }
+      return null;
+    } catch (e) {
+      debugPrint('Erreur getOrderById: $e');
+      rethrow;
     }
-    if (data is Map) {
-      return _parseOrder(Map<String, dynamic>.from(data));
-    }
-    return null;
-  } catch (e) {
-    debugPrint('Erreur getOrderById: $e');
-    rethrow;
   }
-}
 
-@override
-Future<Order?> getOrderByNumber(String orderNumber) async {
-  try {
-    final response = await _api.getOrderByNumber(orderNumber);
-    final data = response['data'];
-    if (data is Map<String, dynamic>) {
-      return _parseOrder(data);
+  @override
+  Future<Order?> getOrderByNumber(String orderNumber) async {
+    try {
+      final response = await _api.getOrderByNumber(orderNumber);
+      final data = response['data'];
+      if (data is Map<String, dynamic>) {
+        return _parseOrder(data);
+      }
+      if (data is Map) {
+        return _parseOrder(Map<String, dynamic>.from(data));
+      }
+      return null;
+    } catch (e) {
+      debugPrint('Erreur getOrderByNumber: $e');
+      rethrow;
     }
-    if (data is Map) {
-      return _parseOrder(Map<String, dynamic>.from(data));
-    }
-    return null;
-  } catch (e) {
-    debugPrint('Erreur getOrderByNumber: $e');
-    rethrow;
   }
-}
-
-  
 
   @override
   Future<List<Map<String, dynamic>>> getOrderStatusHistory(int orderId) async {
@@ -327,7 +375,11 @@ Future<Order?> getOrderByNumber(String orderNumber) async {
   }
 
   @override
-  Future<bool> shipOrder(int orderId, {String? trackingNumber, String? carrier}) async {
+  Future<bool> shipOrder(
+    int orderId, {
+    String? trackingNumber,
+    String? carrier,
+  }) async {
     try {
       final response = await _api.shipOrder(
         orderId,
@@ -502,7 +554,9 @@ Future<Order?> getOrderByNumber(String orderNumber) async {
       final data = response['data'];
       if (data is Map) {
         return Map<String, int>.from(
-          data.map((key, value) => MapEntry(key.toString(), (value as num).toInt())),
+          data.map(
+            (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+          ),
         );
       }
       return {};
@@ -519,7 +573,9 @@ Future<Order?> getOrderByNumber(String orderNumber) async {
       final data = response['data'];
       if (data is Map) {
         return Map<String, int>.from(
-          data.map((key, value) => MapEntry(key.toString(), (value as num).toInt())),
+          data.map(
+            (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+          ),
         );
       }
       return {};
@@ -554,7 +610,11 @@ Future<Order?> getOrderByNumber(String orderNumber) async {
 
   @override
   Future<List<Order>> getRecentOrders({int limit = 10}) async {
-    return getOrders(perPage: limit, sortBy: 'created_at', sortDirection: 'desc');
+    return getOrders(
+      perPage: limit,
+      sortBy: 'created_at',
+      sortDirection: 'desc',
+    );
   }
 
   @override
@@ -620,12 +680,12 @@ Future<Order?> getOrderByNumber(String orderNumber) async {
   // ============================================
 
   /// Parse une liste de commandes depuis le JSON.
-List<Order> _parseOrders(List<dynamic> data) {
-  return data
-      .whereType<Map>()
-      .map((e) => _parseOrder(Map<String, dynamic>.from(e)))
-      .toList();
-}
+  List<Order> _parseOrders(List<dynamic> data) {
+    return data
+        .whereType<Map>()
+        .map((e) => _parseOrder(Map<String, dynamic>.from(e)))
+        .toList();
+  }
 
   /// Parse une commande depuis le JSON.
 

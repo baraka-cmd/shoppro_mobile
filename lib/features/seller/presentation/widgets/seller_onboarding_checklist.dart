@@ -112,6 +112,37 @@ class SellerOnboardingChecklist extends StatelessWidget {
     );
   }
 
+  Widget _buildStepGroup(
+    BuildContext context,
+    String title,
+    List<_OnboardingStep> steps,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        ...steps.asMap().entries.map((entry) {
+          return _buildStepRow(
+            context,
+            entry.value,
+            isLast: entry.key == steps.length - 1,
+          );
+        }),
+      ],
+    );
+  }
+
   // ============================================
   // CALCUL DES ÉTAPES
   // ============================================
@@ -122,7 +153,7 @@ class SellerOnboardingChecklist extends StatelessWidget {
         id: 'profile_completed',
         icon: Icons.storefront_outlined,
         title: 'Complétez votre profil boutique',
-        description: 'Ajoutez un logo, une description et vos coordonnées',
+        description: 'Ajoutez une description et vos coordonnées',
         isCompleted: _isProfileCompleted(profile),
         ctaLabel: 'Modifier',
         onTapRoute: AppRoutes.sellerProfile,
@@ -142,8 +173,14 @@ class SellerOnboardingChecklist extends StatelessWidget {
         title: 'Publiez votre premier produit',
         description: 'Ajoutez au moins un produit visible par les clients',
         isCompleted: profile.productsCount > 0,
-        ctaLabel: profile.productsCount > 0 ? null : 'Créer',
-        onTapRoute: AppRoutes.sellerProductForm,
+        ctaLabel: profile.productsCount > 0
+            ? null
+            : profile.isKycVerified
+            ? 'Créer'
+            : 'Vérifier',
+        onTapRoute: profile.isKycVerified
+            ? AppRoutes.sellerProductForm
+            : AppRoutes.sellerProfile,
       ),
       _OnboardingStep(
         id: 'first_order_received',
@@ -162,21 +199,26 @@ class SellerOnboardingChecklist extends StatelessWidget {
         ctaLabel: profile.ordersCount > 0 ? 'Voir' : null,
         onTapRoute: AppRoutes.sellerOrders,
       ),
+      _OnboardingStep(
+        id: 'grow_sales',
+        icon: Icons.trending_up_rounded,
+        title: 'Développez vos ventes',
+        description: 'Suivez vos performances et développez votre activité',
+        isCompleted: profile.salesCount > 0,
+        ctaLabel: 'Statistiques',
+        onTapRoute: AppRoutes.sellerStats,
+      ),
     ];
   }
 
   bool _isProfileCompleted(SellerProfile profile) {
     return profile.shopName.isNotEmpty &&
         profile.hasDescription &&
-        profile.hasLogo &&
         profile.hasPhone;
   }
 
   bool _hasShippedOrder(SellerProfile profile) {
-    // On ne peut pas savoir directement depuis le profil
-    // On utilise un heuristique : si ordersCount > 0 et (salesCount > 0)
-    // → au moins une commande a été traitée
-    return profile.ordersCount > 0 && profile.salesCount > 0;
+    return profile.shippedOrdersCount > 0;
   }
 
   // ============================================
@@ -230,15 +272,17 @@ class SellerOnboardingChecklist extends StatelessWidget {
           // ============================================
           // ÉTAPES
           // ============================================
-          ...steps.asMap().entries.map((entry) {
-            final index = entry.key;
-            final step = entry.value;
-            return _buildStepRow(
-              context,
-              step,
-              isLast: index == steps.length - 1,
-            );
-          }),
+          _buildStepGroup(
+            context,
+            'Préparer ma boutique',
+            steps.take(3).toList(),
+          ),
+          const SizedBox(height: 14),
+          _buildStepGroup(
+            context,
+            'Développer mon activité',
+            steps.skip(3).toList(),
+          ),
 
           // ============================================
           // BOUTON MASQUER
@@ -363,10 +407,7 @@ class SellerOnboardingChecklist extends StatelessWidget {
       child: Stack(
         children: [
           // Fond
-          Container(
-            height: 8,
-            color: AppColors.background,
-          ),
+          Container(height: 8, color: AppColors.background),
           // Progression animée
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.0, end: progress),
@@ -479,11 +520,7 @@ class SellerOnboardingChecklist extends StatelessWidget {
           color: AppColors.success,
           shape: BoxShape.circle,
         ),
-        child: const Icon(
-          Icons.check_rounded,
-          size: 14,
-          color: Colors.white,
-        ),
+        child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
       );
     }
 
@@ -493,10 +530,7 @@ class SellerOnboardingChecklist extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.background,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.borderColor,
-          width: 1.5,
-        ),
+        border: Border.all(color: AppColors.borderColor, width: 1.5),
       ),
       child: const Center(
         child: Icon(

@@ -65,7 +65,10 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       final data = response['data'];
       if (data is List) {
         return data
-            .map((e) => AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) =>
+                  AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
       }
       return [];
@@ -82,7 +85,10 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       final data = response['data'];
       if (data is List) {
         return data
-            .map((e) => AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) =>
+                  AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
       }
       return [];
@@ -99,11 +105,18 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
     int perPage = 20,
   }) async {
     try {
-      final response = await _api.getUsersByRole(role.code, page: page, perPage: perPage);
+      final response = await _api.getUsersByRole(
+        role.code,
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return data
-            .map((e) => AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) =>
+                  AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
       }
       return [];
@@ -120,11 +133,18 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
     int perPage = 20,
   }) async {
     try {
-      final response = await _api.getUsersByStatus(status.code, page: page, perPage: perPage);
+      final response = await _api.getUsersByStatus(
+        status.code,
+        page: page,
+        perPage: perPage,
+      );
       final data = response['data'];
       if (data is List) {
         return data
-            .map((e) => AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) =>
+                  AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
       }
       return [];
@@ -141,7 +161,10 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       final data = response['data'];
       if (data is List) {
         return data
-            .map((e) => AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) =>
+                  AdminUserModel.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
       }
       return [];
@@ -213,7 +236,9 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       final response = await _api.getTotalUsersCount();
       final data = response['data'];
       if (data is Map) {
-        return (data['count'] as num?)?.toInt() ?? 0;
+        return (data['total'] as num?)?.toInt() ??
+            (data['count'] as num?)?.toInt() ??
+            0;
       }
       return 0;
     } catch (e) {
@@ -229,7 +254,9 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       final data = response['data'];
       if (data is Map) {
         return Map<String, int>.from(
-          data.map((key, value) => MapEntry(key.toString(), (value as num).toInt())),
+          data.map(
+            (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+          ),
         );
       }
       return {};
@@ -246,7 +273,9 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       final data = response['data'];
       if (data is Map) {
         return Map<String, int>.from(
-          data.map((key, value) => MapEntry(key.toString(), (value as num).toInt())),
+          data.map(
+            (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+          ),
         );
       }
       return {};
@@ -336,10 +365,7 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
         formData.files.add(
           MapEntry(
             'avatar',
-            await MultipartFile.fromFile(
-              avatarFile.path,
-              filename: fileName,
-            ),
+            await MultipartFile.fromFile(avatarFile.path, filename: fileName),
           ),
         );
       }
@@ -383,10 +409,9 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       if (email != null) formData.fields.add(MapEntry('email', email));
       if (password != null && password.isNotEmpty) {
         formData.fields.add(MapEntry('password', password));
-        formData.fields.add(MapEntry(
-          'password_confirmation',
-          passwordConfirmation ?? password,
-        ));
+        formData.fields.add(
+          MapEntry('password_confirmation', passwordConfirmation ?? password),
+        );
       }
       if (role != null) formData.fields.add(MapEntry('role', role));
       if (phone != null) formData.fields.add(MapEntry('phone', phone));
@@ -406,10 +431,7 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
         formData.files.add(
           MapEntry(
             'avatar',
-            await MultipartFile.fromFile(
-              avatarFile.path,
-              filename: fileName,
-            ),
+            await MultipartFile.fromFile(avatarFile.path, filename: fileName),
           ),
         );
       }
@@ -561,7 +583,7 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
   }
 
   @override
-  Future<bool> banUser(int id, {String? reason}) async {
+  Future<bool> banUser(int id, {required String reason}) async {
     try {
       final response = await _api.banUser(id, reason: reason);
       return response['success'] as bool? ?? true;
@@ -572,9 +594,17 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
   }
 
   @override
-  Future<bool> suspendUser(int id, {Duration duration = const Duration(days: 7)}) async {
+  Future<bool> suspendUser(
+    int id, {
+    Duration duration = const Duration(days: 7),
+    required String reason,
+  }) async {
     try {
-      final response = await _api.suspendUser(id, days: duration.inDays);
+      final response = await _api.suspendUser(
+        id,
+        days: duration.inDays,
+        reason: reason,
+      );
       return response['success'] as bool? ?? true;
     } catch (e) {
       debugPrint('Erreur suspendUser: $e');
@@ -589,6 +619,17 @@ class AdminUserRepositoryImpl implements AdminUserRepository {
       return response['success'] as bool? ?? true;
     } catch (e) {
       debugPrint('Erreur unsuspendUser: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> unbanUser(int id) async {
+    try {
+      final response = await _api.unbanUser(id);
+      return response['success'] as bool? ?? true;
+    } catch (e) {
+      debugPrint('Erreur unbanUser: $e');
       rethrow;
     }
   }

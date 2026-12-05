@@ -16,13 +16,13 @@ import 'package:flutter/material.dart';
 import '../../../products/domain/entities/product.dart';
 import '../../../products/domain/entities/category.dart';
 import '../../../products/domain/entities/brand.dart';
-
-// Repositories (autres features - réutilisés)
-import '../../../products/domain/repositories/product_repository.dart';
-
-// Repositories Impl (autres features - réutilisés)
-import '../../../products/data/repositories/product_repository_impl.dart';
 import '../../../products/data/models/product_model.dart';
+import '../../../products/data/models/category_model.dart';
+import '../../../products/data/models/brand_model.dart';
+import '../../data/models/admin_product_owner_model.dart';
+import '../../data/sources/admin_product_api.dart';
+import '../../data/sources/admin_category_api.dart';
+import '../../data/sources/admin_brand_api.dart';
 // ============================================
 // ENUM D'ÉTAT
 // ============================================
@@ -50,7 +50,9 @@ class AdminProductProvider extends ChangeNotifier {
   // DÉPENDANCES
   // ============================================
 
-  final ProductRepository _repository;
+  final AdminProductApi _productApi;
+  final AdminCategoryApi _categoryApi;
+  final AdminBrandApi _brandApi;
 
   // ============================================
   // ÉTAT
@@ -60,19 +62,25 @@ class AdminProductProvider extends ChangeNotifier {
   List<Product> _products = [];
   List<Category> _categories = [];
   List<Brand> _brands = [];
+  List<AdminProductOwner> _owners = [];
   String? _errorMessage;
   int _currentPage = 1;
-  int _perPage = 20;
+  final int _perPage = 20;
   bool _hasMore = true;
+  int _totalProducts = 0;
 
   // Filtres
   int? _filterCategoryId;
   int? _filterBrandId;
+  int? _filterSellerId;
+  String? _filterOwnerType;
+  String? _filterStatus;
+  String? _filterVisibility;
   bool? _filterOnSale;
   bool? _filterInStock;
   String _searchQuery = '';
-  String _sortBy = 'created_at';
-  String _sortDirection = 'desc';
+  final String _sortBy = 'created_at';
+  final String _sortDirection = 'desc';
 
   // Sélection
   final Set<int> _selectedIds = {};
@@ -88,8 +96,13 @@ class AdminProductProvider extends ChangeNotifier {
   // CONSTRUCTEUR
   // ============================================
 
-  AdminProductProvider({ProductRepository? repository})
-      : _repository = repository ?? ProductRepositoryImpl();
+  AdminProductProvider({
+    AdminProductApi? productApi,
+    AdminCategoryApi? categoryApi,
+    AdminBrandApi? brandApi,
+  }) : _productApi = productApi ?? AdminProductApi(),
+       _categoryApi = categoryApi ?? AdminCategoryApi(),
+       _brandApi = brandApi ?? AdminBrandApi();
 
   // ============================================
   // GETTERS
@@ -99,6 +112,7 @@ class AdminProductProvider extends ChangeNotifier {
   List<Product> get products => List.unmodifiable(_products);
   List<Category> get categories => List.unmodifiable(_categories);
   List<Brand> get brands => List.unmodifiable(_brands);
+  List<AdminProductOwner> get owners => List.unmodifiable(_owners);
   String? get errorMessage => _errorMessage;
   int get currentPage => _currentPage;
   int get perPage => _perPage;
@@ -109,8 +123,14 @@ class AdminProductProvider extends ChangeNotifier {
   bool get isSaving => _status == AdminProductStatus.saving;
   bool get isDeleting => _status == AdminProductStatus.deleting;
   bool get hasError => _status == AdminProductStatus.error;
-  int get productsCount => _products.length;
+  int get productsCount => _totalProducts;
   bool get isEmpty => _products.isEmpty;
+  int? get filterCategoryId => _filterCategoryId;
+  int? get filterBrandId => _filterBrandId;
+  int? get filterSellerId => _filterSellerId;
+  String? get filterOwnerType => _filterOwnerType;
+  String? get filterStatus => _filterStatus;
+  String? get filterVisibility => _filterVisibility;
   bool get hasSelection => _selectedIds.isNotEmpty;
   int get selectedCount => _selectedIds.length;
   List<int> get selectedIds => List.unmodifiable(_selectedIds);
@@ -144,92 +164,118 @@ class AdminProductProvider extends ChangeNotifier {
 
   /// Charge la première page des produits.
   Future<void> loadProducts() async {
-  _status = AdminProductStatus.loading;
-  _errorMessage = null;
-  _currentPage = 1;
-  notifyListeners();
+    _status = AdminProductStatus.loading;
+    _errorMessage = null;
+    _currentPage = 1;
+    notifyListeners();
 
-  try {
-    final products = await _repository.getProducts(
-      page: _currentPage,
-      perPage: _perPage,
-    );
+    try {
+      final response = await _productApi.getProducts(
+        page: _currentPage,
+        perPage: _perPage,
+        search: _searchQuery,
+        categoryId: _filterCategoryId,
+        brandId: _filterBrandId,
+        sellerId: _filterSellerId,
+        ownerType: _filterOwnerType,
+        status: _filterStatus,
+        visibility: _filterVisibility,
+        isOnSale: _filterOnSale,
+        inStock: _filterInStock,
+        sortBy: _sortBy,
+        sortDirection: _sortDirection,
+      );
+      _products = _productListFromResponse(response);
+      _totalProducts = _totalFromResponse(response, _products.length);
+      _hasMore = _hasMoreFromResponse(response, _products.length);
+      _status = AdminProductStatus.loaded;
+      await Future.wait([
+        _loadCategories(),
+        _loadBrands(),
+        _loadOwners(),
+        _loadStatistics(),
+      ]);
+    } catch (e) {
+      _errorMessage = e.toString();
+      _status = AdminProductStatus.error;
+      debugPrint('Erreur loadProducts: $e');
+    }
 
-    // ✅ CONVERSION ProductModel → Product (entité)
-    final converted = _convertToEntities(products);
-    _products = _filterLocally(converted);
-    _hasMore = products.length >= _perPage;
-    _status = AdminProductStatus.loaded;
-    await _loadCategories();
-    await _loadBrands();
-    _computeStatistics();
-  } catch (e) {
-    _errorMessage = e.toString();
-    _status = AdminProductStatus.error;
-    debugPrint('Erreur loadProducts: $e');
+    notifyListeners();
   }
-
-  notifyListeners();
-}
-
-
 
   /// Charge la page suivante.
   Future<void> loadMoreProducts() async {
-  if (_status == AdminProductStatus.loadingMore || !_hasMore) return;
+    if (_status == AdminProductStatus.loadingMore || !_hasMore) return;
 
-  _status = AdminProductStatus.loadingMore;
-  notifyListeners();
+    _status = AdminProductStatus.loadingMore;
+    notifyListeners();
 
-  try {
-    final nextPage = _currentPage + 1;
-    final products = await _repository.getProducts(
-      page: nextPage,
-      perPage: _perPage,
-    );
-
-    if (products.isEmpty) {
-      _hasMore = false;
-    } else {
-      // ✅ CONVERSION
-      final converted = _convertToEntities(products);
-      _products = [..._products, ..._filterLocally(converted)];
+    try {
+      final nextPage = _currentPage + 1;
+      final response = await _productApi.getProducts(
+        page: nextPage,
+        perPage: _perPage,
+        search: _searchQuery,
+        categoryId: _filterCategoryId,
+        brandId: _filterBrandId,
+        sellerId: _filterSellerId,
+        ownerType: _filterOwnerType,
+        status: _filterStatus,
+        visibility: _filterVisibility,
+        isOnSale: _filterOnSale,
+        inStock: _filterInStock,
+        sortBy: _sortBy,
+        sortDirection: _sortDirection,
+      );
+      final pageProducts = _productListFromResponse(response);
+      _products = [..._products, ...pageProducts];
+      _totalProducts = _totalFromResponse(response, _totalProducts);
       _currentPage = nextPage;
-      _hasMore = products.length >= _perPage;
+      _hasMore = _hasMoreFromResponse(response, pageProducts.length);
+      _status = AdminProductStatus.loaded;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _status = AdminProductStatus.error;
+      debugPrint('Erreur loadMoreProducts: $e');
     }
 
-    _status = AdminProductStatus.loaded;
-  } catch (e) {
-    _errorMessage = e.toString();
-    _status = AdminProductStatus.error;
-    debugPrint('Erreur loadMoreProducts: $e');
+    notifyListeners();
   }
-
-  notifyListeners();
-}
 
   /// Rafraîchit sans loader.
   Future<void> refreshProducts() async {
-  try {
-    final products = await _repository.getProducts(
-      page: 1,
-      perPage: _perPage,
-    );
+    try {
+      final response = await _productApi.getProducts(
+        page: 1,
+        perPage: _perPage,
+        search: _searchQuery,
+        categoryId: _filterCategoryId,
+        brandId: _filterBrandId,
+        sellerId: _filterSellerId,
+        ownerType: _filterOwnerType,
+        status: _filterStatus,
+        visibility: _filterVisibility,
+        isOnSale: _filterOnSale,
+        inStock: _filterInStock,
+        sortBy: _sortBy,
+        sortDirection: _sortDirection,
+      );
+      _products = _productListFromResponse(response);
+      _totalProducts = _totalFromResponse(response, _products.length);
+      _currentPage = 1;
+      _hasMore = _hasMoreFromResponse(response, _products.length);
+      _status = AdminProductStatus.loaded;
+      await _loadStatistics();
+    } catch (e) {
+      _errorMessage = e.toString();
+      debugPrint('Erreur refreshProducts: $e');
+    }
 
-    // ✅ CONVERSION ProductModel → Product (entité)
-    final converted = _convertToEntities(products);
-    _products = _filterLocally(converted);
-    _currentPage = 1;
-    _hasMore = products.length >= _perPage;
-    _status = AdminProductStatus.loaded;
-    _computeStatistics();
-  } catch (e) {
-    _errorMessage = e.toString();
-    debugPrint('Erreur refreshProducts: $e');
+    notifyListeners();
   }
 
-  notifyListeners();
-}
+  Future<Product> getProduct(int id) => _productApi.getProduct(id);
 
   // ============================================
   // CRUD
@@ -241,8 +287,10 @@ class AdminProductProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _products.insert(0, product);
-      _computeStatistics();
+      final saved = await _productApi.createProduct(product);
+      _products.insert(0, saved);
+      _totalProducts++;
+      await _refreshStatistics();
       _status = AdminProductStatus.loaded;
       notifyListeners();
       return true;
@@ -261,11 +309,12 @@ class AdminProductProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final index = _products.indexWhere((p) => p.id == product.id);
+      final saved = await _productApi.updateProduct(product);
+      final index = _products.indexWhere((p) => p.id == saved.id);
       if (index != -1) {
-        _products[index] = product;
+        _products[index] = saved;
       }
-      _computeStatistics();
+      await _refreshStatistics();
       _status = AdminProductStatus.loaded;
       notifyListeners();
       return true;
@@ -284,9 +333,11 @@ class AdminProductProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await _productApi.archiveProduct(id);
       _products.removeWhere((p) => p.id == id);
+      if (_totalProducts > 0) _totalProducts--;
       _selectedIds.remove(id);
-      _computeStatistics();
+      await _refreshStatistics();
       _status = AdminProductStatus.loaded;
       notifyListeners();
       return true;
@@ -303,44 +354,87 @@ class AdminProductProvider extends ChangeNotifier {
   // RECHERCHE ET FILTRES
   // ============================================
 
-  /// Recherche des produits (filtrage local).
+  /// Recherche des produits dans le catalogue administrateur.
   void searchLocally(String query) {
     _searchQuery = query;
-    notifyListeners();
+    loadProducts();
   }
 
-  /// Filtre par catégorie (filtrage local).
+  /// Filtre par catégorie.
   void filterByCategory(int? categoryId) {
     _filterCategoryId = categoryId;
-    notifyListeners();
+    loadProducts();
   }
 
-  /// Filtre par marque (filtrage local).
+  /// Filtre par marque.
   void filterByBrand(int? brandId) {
     _filterBrandId = brandId;
-    notifyListeners();
+    loadProducts();
+  }
+
+  void filterByOwnerType(String? ownerType) {
+    _filterOwnerType = ownerType;
+    _filterSellerId = null;
+    loadProducts();
+  }
+
+  void filterBySeller(int? sellerId) {
+    _filterSellerId = sellerId;
+    if (sellerId != null) _filterOwnerType = 'seller';
+    loadProducts();
+  }
+
+  void filterByStatus(String? status) {
+    _filterStatus = status;
+    loadProducts();
+  }
+
+  void filterByVisibility(String? visibility) {
+    _filterVisibility = visibility;
+    loadProducts();
+  }
+
+  void applyFilters({
+    required int? categoryId,
+    required int? brandId,
+    required int? sellerId,
+    required String? ownerType,
+    required String? status,
+    required String? visibility,
+  }) {
+    _filterCategoryId = categoryId;
+    _filterBrandId = brandId;
+    _filterSellerId = sellerId;
+    _filterOwnerType = ownerType;
+    _filterStatus = status;
+    _filterVisibility = visibility;
+    loadProducts();
   }
 
   /// Filtre produits en promotion.
   void filterOnSale(bool? onSale) {
     _filterOnSale = onSale;
-    notifyListeners();
+    loadProducts();
   }
 
   /// Filtre produits en stock.
   void filterInStock(bool? inStock) {
     _filterInStock = inStock;
-    notifyListeners();
+    loadProducts();
   }
 
   /// Efface les filtres.
   void clearFilters() {
     _filterCategoryId = null;
     _filterBrandId = null;
+    _filterSellerId = null;
+    _filterOwnerType = null;
+    _filterStatus = null;
+    _filterVisibility = null;
     _filterOnSale = null;
     _filterInStock = null;
     _searchQuery = '';
-    notifyListeners();
+    loadProducts();
   }
 
   // ============================================
@@ -350,18 +444,68 @@ class AdminProductProvider extends ChangeNotifier {
   /// Charge les catégories pour les filtres.
   Future<void> _loadCategories() async {
     try {
-      _categories = await _repository.getCategories();
+      final response = await _categoryApi.getCategories();
+      final data = response['data'];
+      if (data is! List) {
+        throw const FormatException('Format de catégories invalide.');
+      }
+      _categories = data
+          .whereType<Map>()
+          .map(
+            (item) => CategoryModel.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList();
     } catch (e) {
-      debugPrint('Erreur _loadCategories: $e');
+      _errorMessage = 'Impossible de charger les catégories: $e';
     }
   }
 
   /// Charge les marques pour les filtres.
   Future<void> _loadBrands() async {
     try {
-      _brands = await _repository.getBrands();
+      final response = await _brandApi.getBrands();
+      final data = response['data'];
+      if (data is! List) {
+        throw const FormatException('Format de marques invalide.');
+      }
+      _brands = data
+          .whereType<Map>()
+          .map((item) => BrandModel.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
     } catch (e) {
-      debugPrint('Erreur _loadBrands: $e');
+      _errorMessage = 'Impossible de charger les marques: $e';
+    }
+  }
+
+  Future<void> _loadOwners() async {
+    try {
+      final owners = await _productApi.getOwners();
+      _owners = owners.map(AdminProductOwner.fromJson).toList();
+    } catch (e) {
+      _errorMessage = 'Impossible de charger les propriétaires: $e';
+    }
+  }
+
+  Future<void> _loadStatistics() async {
+    final response = await _productApi.getStats();
+    final data = response['data'];
+    if (data is! Map) {
+      throw const FormatException('Format des statistiques produits invalide.');
+    }
+    final stats = Map<String, dynamic>.from(data);
+    _activeProducts = _parseInt(stats['active']);
+    _inactiveProducts = _parseInt(stats['inactive']);
+    _onSaleProducts = _parseInt(stats['on_sale']);
+    _outOfStockProducts = _parseInt(stats['out_of_stock']);
+    _lowStockProducts = _parseInt(stats['low_stock']);
+  }
+
+  Future<void> _refreshStatistics() async {
+    try {
+      await _loadStatistics();
+    } catch (e) {
+      _errorMessage =
+          'Action terminée, mais les statistiques n’ont pas pu être actualisées: $e';
     }
   }
 
@@ -399,48 +543,6 @@ class AdminProductProvider extends ChangeNotifier {
   // HELPERS PRIVÉS
   // ============================================
 
-  /// Applique les filtres locaux.
-  List<Product> _filterLocally(List<Product> products) {
-    var filtered = products;
-
-    if (_searchQuery.isNotEmpty) {
-      filtered = filtered
-          .where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase()))
-          .toList();
-    }
-
-    if (_filterCategoryId != null) {
-      filtered = filtered
-          .where((p) => p.category?.id == _filterCategoryId)
-          .toList();
-    }
-
-    if (_filterBrandId != null) {
-      filtered = filtered
-          .where((p) => p.brand?.id == _filterBrandId)
-          .toList();
-    }
-
-    if (_filterOnSale != null) {
-      filtered = filtered.where((p) => p.isOnSale == _filterOnSale).toList();
-    }
-
-    if (_filterInStock != null) {
-      filtered = filtered.where((p) => p.isInStock == _filterInStock).toList();
-    }
-
-    return filtered;
-  }
-
-  /// Calcule les statistiques locales.
-  void _computeStatistics() {
-    _activeProducts = _products.where((p) => p.isActive).length;
-    _inactiveProducts = _products.where((p) => !p.isActive).length;
-    _onSaleProducts = _products.where((p) => p.isOnSale).length;
-    _outOfStockProducts = _products.where((p) => !p.isInStock).length;
-    _lowStockProducts = _products.where((p) => p.isInStock && p.stock <= p.minStock).length;
-  }
-
   // ============================================
   // RÉINITIALISATION
   // ============================================
@@ -451,11 +553,17 @@ class AdminProductProvider extends ChangeNotifier {
     _products = [];
     _categories = [];
     _brands = [];
+    _owners = [];
     _errorMessage = null;
     _currentPage = 1;
     _hasMore = true;
+    _totalProducts = 0;
     _filterCategoryId = null;
     _filterBrandId = null;
+    _filterSellerId = null;
+    _filterOwnerType = null;
+    _filterStatus = null;
+    _filterVisibility = null;
     _filterOnSale = null;
     _filterInStock = null;
     _searchQuery = '';
@@ -472,55 +580,38 @@ class AdminProductProvider extends ChangeNotifier {
   // TOSTRING
   // ============================================
 
-  // ============================================
-// HELPER DE CONVERSION Model → Entity
-// ============================================
-
-List<Product> _convertToEntities(List<Product> products) {
-  return products.map((p) {
-    if (p is ProductModel) {
-      return Product(
-        id: p.id,
-        name: p.name,
-        slug: p.slug,
-        shortDescription: p.shortDescription,
-        description: p.description,
-        price: p.price,
-        discountPrice: p.discountPrice,
-        currentPrice: p.currentPrice,
-        discountPercentage: p.discountPercentage,
-        stock: p.stock,
-        isInStock: p.isInStock,
-        stockStatus: p.stockStatus,
-        minStock: p.minStock,
-        sku: p.sku,
-        barcode: p.barcode,
-        category: p.category,
-        brand: p.brand,
-        images: p.images,
-        mainImage: p.mainImage,
-        mainImageThumbnail: p.mainImageThumbnail,
-        viewsCount: p.viewsCount,
-        salesCount: p.salesCount,
-        favoritesCount: p.favoritesCount,
-        averageRating: p.averageRating,
-        reviewsCount: p.reviewsCount,
-        isFeatured: p.isFeatured,
-        isNew: p.isNew,
-        isBestseller: p.isBestseller,
-        isOnSale: p.isOnSale,
-        isActive: p.isActive,
-        isAvailable: p.isAvailable,
-        availableFrom: p.availableFrom,
-        availableUntil: p.availableUntil,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-        subcategoryId: p.subcategoryId,
+  List<Product> _productListFromResponse(Map<String, dynamic> response) {
+    final data = response['data'];
+    if (data is! List) {
+      throw const FormatException(
+        'La liste produits est absente de la réponse API.',
       );
     }
-    return p;
-  }).toList();
-}
+    return data
+        .whereType<Map>()
+        .map((item) => ProductModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  bool _hasMoreFromResponse(Map<String, dynamic> response, int itemCount) {
+    final pagination = response['pagination'];
+    if (pagination is Map && pagination['has_more'] is bool) {
+      return pagination['has_more'] as bool;
+    }
+    return itemCount >= 20;
+  }
+
+  int _totalFromResponse(Map<String, dynamic> response, int fallback) {
+    final pagination = response['pagination'];
+    if (pagination is Map) return _parseInt(pagination['total']);
+    return fallback;
+  }
+
+  int _parseInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
   @override
   String toString() {
     return 'AdminProductProvider(status: $_status, products: ${_products.length}, '

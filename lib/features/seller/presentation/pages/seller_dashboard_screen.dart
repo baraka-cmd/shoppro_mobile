@@ -35,13 +35,13 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Domain
 import '../../domain/entities/seller_dashboard.dart';
+import '../../domain/entities/seller_profile.dart';
 import '../providers/seller_profile_provider.dart';
 // Presentation
 import '../providers/seller_dashboard_provider.dart';
 import '../widgets/seller_scaffold.dart';
 import '../widgets/seller_kpi_card.dart';
 import '../widgets/seller_alert_banner.dart';
-import '../widgets/seller_order_tile.dart';
 import '../widgets/seller_order_tile.dart';
 import '../widgets/seller_onboarding_checklist.dart';
 // ============================================
@@ -66,6 +66,10 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
 
       if (provider.status == SellerDashboardStatus.initial) {
         provider.loadDashboard();
+      }
+      final profileProvider = context.read<SellerProfileProvider>();
+      if (profileProvider.status == SellerProfileStatus.initial) {
+        profileProvider.loadProfile();
       }
       if (!provider.hasChartData) {
         provider.loadSalesChart();
@@ -95,12 +99,17 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
       return const _DashboardSkeleton();
     }
 
-    // 2. KYC pending / rejected
+    // Keep the seller area accessible while restricting KYC-dependent actions.
     if (provider.isForbidden) {
-      return _KycBlockedState(
-        message: provider.errorMessage ?? 'Accès refusé',
-        kycStatus: provider.kycStatus,
-        onGoToProfile: () => _navigateTo(AppRoutes.sellerProfile),
+      return Consumer<SellerProfileProvider>(
+        builder: (context, profileProvider, _) {
+          return _SellerVerificationState(
+            profile: profileProvider.profile,
+            message: provider.errorMessage ?? 'Accès refusé',
+            kycStatus: provider.kycStatus,
+            onGoToProfile: () => _navigateTo(AppRoutes.sellerProfile),
+          );
+        },
       );
     }
 
@@ -1258,15 +1267,17 @@ class _ErrorState extends StatelessWidget {
 }
 
 // ============================================
-// WIDGET : KycBlockedState
+// WIDGET : SellerVerificationState
 // ============================================
 
-class _KycBlockedState extends StatelessWidget {
+class _SellerVerificationState extends StatelessWidget {
+  final SellerProfile? profile;
   final String message;
   final String? kycStatus;
   final VoidCallback onGoToProfile;
 
-  const _KycBlockedState({
+  const _SellerVerificationState({
+    required this.profile,
     required this.message,
     this.kycStatus,
     required this.onGoToProfile,
@@ -1274,7 +1285,14 @@ class _KycBlockedState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isRejected = kycStatus == 'rejected';
+    final submissionStatus = profile?.kycSubmissionStatus;
+    final isRejected =
+        kycStatus == 'rejected' || profile?.isKycRejected == true;
+    final needsSubmission = profile != null && submissionStatus == null;
+    final requiresCorrection = submissionStatus == 'correction_requested';
+    final isUnderReview =
+        submissionStatus == 'submitted' || submissionStatus == 'under_review';
+    final isKycIssue = isRejected || requiresCorrection;
 
     return Center(
       child: Padding(
@@ -1286,22 +1304,55 @@ class _KycBlockedState extends StatelessWidget {
               width: 90,
               height: 90,
               decoration: BoxDecoration(
-                color: isRejected
+                color: isKycIssue
                     ? AppColors.errorLight
                     : AppColors.warningLight,
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                isRejected
+                isKycIssue
                     ? Icons.gpp_bad_outlined
                     : Icons.hourglass_empty_rounded,
                 size: 45,
-                color: isRejected ? AppColors.error : AppColors.warning,
+                color: isKycIssue ? AppColors.error : AppColors.warning,
               ),
             ),
             const SizedBox(height: 20),
+            if (profile != null) ...[
+              Text(
+                profile!.shopName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (profile!.formattedLocation.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  profile!.formattedLocation,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+            ],
             Text(
-              isRejected ? 'KYC refusé' : 'KYC en attente',
+              isRejected
+                  ? 'KYC refusé'
+                  : requiresCorrection
+                      ? 'Correction nécessaire'
+                      : needsSubmission
+                          ? 'Vérification à compléter'
+                          : isUnderReview
+                              ? 'Vérification en cours'
+                              : 'Espace vendeur indisponible',
               style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 18,
@@ -1311,7 +1362,15 @@ class _KycBlockedState extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              message,
+              isRejected
+                  ? message
+                  : requiresCorrection
+                      ? profile?.kycFeedback ?? message
+                      : needsSubmission
+                          ? 'Votre boutique est créée. Soumettez une pièce d’identité depuis votre profil pour démarrer la vérification.'
+                          : isUnderReview
+                              ? 'Votre dossier est en cours d’examen. Vous pouvez déjà préparer votre boutique.'
+                              : message,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontFamily: 'Poppins',
@@ -1325,14 +1384,18 @@ class _KycBlockedState extends StatelessWidget {
               onPressed: onGoToProfile,
               icon: const Icon(Icons.person_outline_rounded, size: 18),
               label: Text(
-                isRejected ? 'Corriger mon KYC' : 'Voir mon profil',
+                isRejected || requiresCorrection
+                    ? 'Corriger mon KYC'
+                    : needsSubmission
+                        ? 'Compléter mon KYC'
+                        : 'Voir mon profil',
                 style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontWeight: FontWeight.w600,
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isRejected
+                backgroundColor: isKycIssue
                     ? AppColors.error
                     : AppColors.warning,
                 foregroundColor: Colors.white,

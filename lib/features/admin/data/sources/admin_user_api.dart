@@ -14,7 +14,6 @@
 
 import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
-import 'package:flutter/foundation.dart';
 
 // ============================================
 // CLASSE PRINCIPALE
@@ -44,7 +43,8 @@ class AdminUserApi {
         queryParameters: {
           'page': page,
           'per_page': perPage,
-          if (searchQuery != null && searchQuery.isNotEmpty) 'search': searchQuery,
+          if (searchQuery != null && searchQuery.isNotEmpty)
+            'search': searchQuery,
           if (role != null && role.isNotEmpty) 'role': role,
           if (status != null && status.isNotEmpty) 'status': status,
           if (sortBy != null) 'sort_by': sortBy,
@@ -57,7 +57,10 @@ class AdminUserApi {
     }
   }
 
-  Future<Map<String, dynamic>> searchUsers(String query, {int limit = 20}) async {
+  Future<Map<String, dynamic>> searchUsers(
+    String query, {
+    int limit = 20,
+  }) async {
     try {
       final response = await _dio.get(
         '/admin/users/search',
@@ -148,7 +151,10 @@ class AdminUserApi {
     }
   }
 
-  Future<Map<String, dynamic>> updateUser(int id, Map<String, dynamic> data) async {
+  Future<Map<String, dynamic>> updateUser(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final response = await _dio.put('/admin/users/$id', data: data);
       return _parseResponse(response);
@@ -192,40 +198,22 @@ class AdminUserApi {
   ///
   /// Endpoint : POST /admin/users
   Future<Map<String, dynamic>> createUserMultipart(FormData formData) async {
-  try {
-    // ⚠️ DEBUG
-    debugPrint('═══════════════════════════════════════');
-    debugPrint('🔍 DEBUG CREATE USER (multipart)');
-    debugPrint('📌 Endpoint : POST /admin/users');
-    debugPrint('📌 Champs : ${formData.fields.map((e) => '${e.key}=${e.value}').join(', ')}');
-    debugPrint('📌 Fichiers : ${formData.files.map((e) => e.key).join(', ')}');
-    debugPrint('═══════════════════════════════════════');
+    try {
+      final response = await _dio.post(
+        '/admin/users',
+        data: formData,
+        options: Options(
+          headers: {'Content-Type': 'multipart/form-data'},
+          sendTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
 
-    final response = await _dio.post(
-      '/admin/users',
-      data: formData,
-      options: Options(
-        headers: {'Content-Type': 'multipart/form-data'},
-        sendTimeout: const Duration(seconds: 60),
-        receiveTimeout: const Duration(seconds: 60),
-      ),
-    );
-
-    debugPrint('✅ Réponse HTTP : ${response.statusCode}');
-    debugPrint('📦 Data : ${response.data}');
-
-    return _parseResponse(response);
-  } on DioException catch (e) {
-    debugPrint('═══════════════════════════════════════');
-    debugPrint('❌ ÉCHEC CREATE USER');
-    debugPrint('📌 Status : ${e.response?.statusCode}');
-    debugPrint('📌 Message : ${e.message}');
-    debugPrint('📌 Data réponse : ${e.response?.data}');
-    debugPrint('📌 Headers : ${e.response?.headers.map}');
-    debugPrint('═══════════════════════════════════════');
-    throw _handleError(e);
+      return _parseResponse(response);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
   }
-}
 
   /// Met à jour un utilisateur avec avatar (multipart/form-data).
   ///
@@ -256,10 +244,7 @@ class AdminUserApi {
   /// Upload l'avatar d'un utilisateur.
   ///
   /// Endpoint : POST /admin/users/{id}/avatar
-  Future<Map<String, dynamic>> uploadAvatar(
-    int id,
-    FormData formData,
-  ) async {
+  Future<Map<String, dynamic>> uploadAvatar(int id, FormData formData) async {
     try {
       final response = await _dio.post(
         '/admin/users/$id/avatar',
@@ -316,7 +301,10 @@ class AdminUserApi {
     }
   }
 
-  Future<Map<String, dynamic>> removeRoleFromUser(int userId, String role) async {
+  Future<Map<String, dynamic>> removeRoleFromUser(
+    int userId,
+    String role,
+  ) async {
     try {
       final response = await _dio.delete('/admin/users/$userId/roles/$role');
       return _parseResponse(response);
@@ -347,7 +335,7 @@ class AdminUserApi {
     }
   }
 
-  Future<Map<String, dynamic>> banUser(int id, {String? reason}) async {
+  Future<Map<String, dynamic>> banUser(int id, {required String reason}) async {
     try {
       final response = await _dio.post(
         '/admin/users/$id/ban',
@@ -359,11 +347,15 @@ class AdminUserApi {
     }
   }
 
-  Future<Map<String, dynamic>> suspendUser(int id, {int days = 7}) async {
+  Future<Map<String, dynamic>> suspendUser(
+    int id, {
+    required int days,
+    required String reason,
+  }) async {
     try {
       final response = await _dio.post(
         '/admin/users/$id/suspend',
-        data: {'duration_days': days},
+        data: {'duration_days': days, 'reason': reason},
       );
       return _parseResponse(response);
     } on DioException catch (e) {
@@ -374,6 +366,15 @@ class AdminUserApi {
   Future<Map<String, dynamic>> unsuspendUser(int id) async {
     try {
       final response = await _dio.post('/admin/users/$id/unsuspend');
+      return _parseResponse(response);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> unbanUser(int id) async {
+    try {
+      final response = await _dio.post('/admin/users/$id/unban');
       return _parseResponse(response);
     } on DioException catch (e) {
       throw _handleError(e);
@@ -444,23 +445,7 @@ class AdminUserApi {
         }
         return Exception('Erreur de validation.');
       case 500:
-  // ⚠️ Extraire le vrai message d'erreur de Laravel
-  final data = e.response?.data;
-  if (data is Map) {
-    final message = data['message']?.toString();
-    final exception = data['exception']?.toString();
-    final file = data['file']?.toString();
-    final line = data['line']?.toString();
-
-    if (message != null) {
-      debugPrint('🔍 500 - Message : $message');
-      if (exception != null) debugPrint('🔍 500 - Exception : $exception');
-      if (file != null) debugPrint('🔍 500 - File : $file:$line');
-
-      return Exception('$message${exception != null ? ' ($exception)' : ''}');
-    }
-  }
-  return Exception('Erreur serveur (500).');
+        return Exception('Erreur serveur (500).');
       default:
         if (e.type == DioExceptionType.connectionTimeout ||
             e.type == DioExceptionType.receiveTimeout ||

@@ -8,7 +8,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/utils/validators.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../widgets/edit_profile_form.dart';
 import '../widgets/profile_image_picker.dart';
@@ -65,25 +64,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   void _loadUserData() {
-  final authProvider = context.read<AuthProvider>();
-  final user = authProvider.user;
+    final authProvider = context.read<AuthProvider>();
+    final user = authProvider.user;
 
-
-
-  if (user != null && mounted) {
-    setState(() {
-      _firstNameController.text = user.firstName ?? '';
-      _lastNameController.text = user.lastName ?? '';
-      _emailController.text = user.email;
-      _phoneController.text = user.phone ?? '';
-      _countryController.text = user.country ?? 'RDC';
-      _cityController.text = user.city ?? '';
-      _addressController.text = user.address ?? '';  // ✅ AJOUTÉ
-      _selectedLanguage = user.language ?? 'Français';
-      _selectedCurrency = user.currency ?? 'FCFA';
-    });
+    if (user != null && mounted) {
+      setState(() {
+        _firstNameController.text = user.firstName ?? '';
+        _lastNameController.text = user.lastName ?? '';
+        _emailController.text = user.email;
+        _phoneController.text = user.phone ?? '';
+        _countryController.text = user.country ?? 'RDC';
+        _cityController.text = user.city ?? '';
+        _addressController.text = user.address ?? ''; // ✅ AJOUTÉ
+        _selectedLanguage = user.language ?? 'Français';
+        _selectedCurrency = user.currency ?? 'FCFA';
+      });
+    }
   }
-}
+
   @override
   void dispose() {
     _firstNameController.dispose();
@@ -101,92 +99,90 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // ============================================
 
   Future<void> _handleSave() async {
-  FocusScope.of(context).unfocus();
+    FocusScope.of(context).unfocus();
 
-  if (!_formKey.currentState!.validate()) {
-    return;
-  }
-
-  setState(() {
-    _isSaving = true;
-    _errorMessage = null;
-  });
-
-  try {
-    // ============================================
-    // 1. UPLOADER LA PHOTO SI SÉLECTIONNÉE
-    // ============================================
-    String? uploadedAvatarUrl;
-
-    if (_selectedImagePath != null) {
-      debugPrint('📸 UPLOAD DE LA PHOTO: $_selectedImagePath');
-
-      final uploadService = UploadService();
-      uploadedAvatarUrl = await uploadService.uploadImage(
-        imageFile: File(_selectedImagePath!),
-        endpoint: '/auth/upload-avatar',
-      );
-
-      debugPrint('📸 AVATAR UPLOADÉ: $uploadedAvatarUrl');
-
-      if (uploadedAvatarUrl == null) {
-        setState(() {
-          _isSaving = false;
-          _errorMessage = 'Échec de l\'upload de la photo';
-        });
-        return;
-      }
+    if (!_formKey.currentState!.validate()) {
+      return;
     }
 
-    // ============================================
-    // 2. METTRE À JOUR LE PROFIL
-    // ============================================
-    final authProvider = context.read<AuthProvider>();
-
-    final data = {
-      'name': '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
-      'phone': _phoneController.text.trim(),
-      'country': _countryController.text.trim(),
-      'city': _cityController.text.trim(),
-      'address': _addressController.text.trim(),
-      'language': _selectedLanguage,
-      'currency': _selectedCurrency,
-    };
-
-    debugPrint('📤 DONNÉES ENVOYÉES: $data');
-
-    final success = await authProvider.updateProfile(data);
-
-    if (!mounted) return;
-
     setState(() {
-      _isSaving = false;
+      _isSaving = true;
+      _errorMessage = null;
     });
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profil mis à jour avec succès !'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.all(20),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      Navigator.of(context).pop(true);
-    } else {
+    try {
+      // ============================================
+      // 1. UPLOADER LA PHOTO SI SÉLECTIONNÉE
+      // ============================================
+      String? uploadedAvatarUrl;
+
+      if (_selectedImagePath != null) {
+        final uploadService = UploadService();
+        uploadedAvatarUrl = await uploadService.uploadImage(
+          imageFile: File(_selectedImagePath!),
+          endpoint: '/auth/upload-avatar',
+        );
+
+        if (!mounted) return;
+
+        if (uploadedAvatarUrl == null) {
+          setState(() {
+            _isSaving = false;
+            _errorMessage = 'Échec de l\'upload de la photo';
+          });
+          return;
+        }
+      }
+
+      // ============================================
+      // 2. METTRE À JOUR LE PROFIL
+      // ============================================
+      final authProvider = context.read<AuthProvider>();
+
+      final data = {
+        'name':
+            '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+        'phone': _phoneController.text.trim(),
+        'country': _countryController.text.trim(),
+        'city': _cityController.text.trim(),
+        'address': _addressController.text.trim(),
+        'language': _selectedLanguage,
+        'currency': _selectedCurrency,
+      };
+
+      final success = await authProvider.updateProfile(data);
+
+      if (!mounted) return;
+
       setState(() {
-        _errorMessage = authProvider.errorMessage;
+        _isSaving = false;
+      });
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profil mis à jour avec succès !'),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.all(20),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() {
+          _errorMessage = authProvider.errorMessage;
+        });
+      }
+    } catch (e) {
+      debugPrint('❌ Erreur lors de la sauvegarde du profil.');
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = 'Une erreur est survenue. Veuillez réessayer.';
       });
     }
-  } catch (e) {
-    debugPrint('❌ ERREUR SAUVEGARDE: $e');
-    setState(() {
-      _isSaving = false;
-      _errorMessage = 'Erreur: $e';
-    });
   }
-}
 
   // ============================================
   // BUILD
@@ -360,7 +356,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   elevation: 0,
                   shadowColor: AppColors.primary.withValues(alpha: 0.3),
-                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.5),
+                  disabledBackgroundColor: AppColors.primary.withValues(
+                    alpha: 0.5,
+                  ),
                 ),
                 child: _isSaving
                     ? const SizedBox(

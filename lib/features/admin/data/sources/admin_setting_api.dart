@@ -100,6 +100,15 @@ class AdminSettingApi {
     }
   }
 
+  Future<Map<String, dynamic>> getSettingHistory(String key) async {
+    try {
+      final response = await _dio.get('/admin/settings/$key/history');
+      return _parseResponse(response);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   /// Récupère les paramètres d'un groupe.
   ///
   /// Endpoint : GET /admin/settings/group/{group}
@@ -131,11 +140,19 @@ class AdminSettingApi {
   /// Met à jour un paramètre.
   ///
   /// Endpoint : PUT /admin/settings/{key}
-  Future<Map<String, dynamic>> updateSetting(String key, String value) async {
+  Future<Map<String, dynamic>> updateSetting(
+    String key,
+    String value, {
+    DateTime? effectiveAt,
+  }) async {
     try {
       final response = await _dio.put(
         '/admin/settings/$key',
-        data: {'value': value},
+        data: {
+          'value': value,
+          if (effectiveAt != null)
+            'effective_at': effectiveAt.toIso8601String(),
+        },
       );
       return _parseResponse(response);
     } on DioException catch (e) {

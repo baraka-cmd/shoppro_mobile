@@ -174,12 +174,17 @@ abstract class AdminUserRepository {
 
   Future<bool> deactivateUser(int id);
 
-  Future<bool> banUser(int id, {String? reason});
+  Future<bool> banUser(int id, {required String reason});
 
-  Future<bool> suspendUser(int id,
-      {Duration duration = const Duration(days: 7)});
+  Future<bool> suspendUser(
+    int id, {
+    Duration duration = const Duration(days: 7),
+    required String reason,
+  });
 
   Future<bool> unsuspendUser(int id);
+
+  Future<bool> unbanUser(int id);
 
   // ============================================
   // VÉRIFICATION EMAIL

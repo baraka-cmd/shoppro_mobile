@@ -4,7 +4,7 @@
 // Écran de création d'un utilisateur.
 // - Formulaire complet avec validation
 // - Upload de photo de profil (image_picker)
-// - Sélection de rôle (Client / Vendeur / Admin)
+// - Sélection de rôle (Client / Vendeur / Personnel / Admin)
 // - Toggle actif/inactif
 // - Design mobile-first avec sections
 // ============================================
@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 // Core
 import '../../../../core/constants/app_colors.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Providers
 import '../providers/admin_user_provider.dart';
@@ -205,8 +206,7 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
                     ),
                     onPressed: () {
                       setState(() {
-                        _isPasswordConfirmVisible =
-                            !_isPasswordConfirmVisible;
+                        _isPasswordConfirmVisible = !_isPasswordConfirmVisible;
                       });
                     },
                   ),
@@ -333,9 +333,7 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            _avatarFile == null
-                ? 'Ajouter une photo'
-                : 'Modifier la photo',
+            _avatarFile == null ? 'Ajouter une photo' : 'Modifier la photo',
             style: const TextStyle(
               fontFamily: 'Poppins',
               fontSize: 13,
@@ -653,6 +651,7 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
   // ============================================
 
   Widget _buildRoleSelector() {
+    final canAssignAdmin = context.watch<AuthProvider>().user?.isAdmin == true;
     final roles = [
       {
         'value': 'client',
@@ -667,11 +666,25 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
         'color': AppColors.warning,
       },
       {
-        'value': 'admin',
-        'label': 'Admin',
-        'icon': Icons.admin_panel_settings_outlined,
-        'color': const Color(0xFF8B5CF6),
+        'value': 'delivery_driver',
+        'label': 'Livreur',
+        'icon': Icons.delivery_dining_outlined,
+        'color': AppColors.primary,
       },
+      if (canAssignAdmin)
+        {
+          'value': 'admin',
+          'label': 'Admin',
+          'icon': Icons.admin_panel_settings_outlined,
+          'color': const Color(0xFF8B5CF6),
+        },
+      if (canAssignAdmin)
+        {
+          'value': 'admin_staff',
+          'label': 'Personnel admin',
+          'icon': Icons.support_agent_outlined,
+          'color': AppColors.info,
+        },
     ];
 
     return Column(
@@ -687,57 +700,55 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: roles.map((role) {
             final isSelected = _selectedRole == role['value'];
             final color = role['color'] as Color;
 
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: role['value'] != 'admin' ? 8 : 0,
-                ),
-                child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedRole = role['value'] as String;
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 14,
+            return SizedBox(
+              width: (MediaQuery.sizeOf(context).width - 72) / 2,
+              child: GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _selectedRole = role['value'] as String;
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? color.withValues(alpha: 0.12)
+                        : AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected ? color : Colors.transparent,
+                      width: 1.5,
                     ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? color.withValues(alpha: 0.12)
-                          : AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected ? color : Colors.transparent,
-                        width: 1.5,
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        role['icon'] as IconData,
+                        size: 22,
+                        color: isSelected ? color : AppColors.textTertiary,
                       ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          role['icon'] as IconData,
-                          size: 22,
-                          color: isSelected ? color : AppColors.textTertiary,
+                      const SizedBox(height: 6),
+                      Text(
+                        role['label'] as String,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected ? color : AppColors.textSecondary,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          role['label'] as String,
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected ? color : AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -774,8 +785,7 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
                   ? Icons.check_circle_outline
                   : Icons.do_not_disturb_on_outlined,
               size: 18,
-              color:
-                  _isActive ? AppColors.success : AppColors.textTertiary,
+              color: _isActive ? AppColors.success : AppColors.textTertiary,
             ),
           ),
           const SizedBox(width: 12),
@@ -960,10 +970,7 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
               Expanded(
                 child: Text(
                   'Utilisateur "${created.name}" créé avec succès',
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(fontFamily: 'Poppins', fontSize: 13),
                 ),
               ),
             ],
@@ -997,9 +1004,7 @@ class _AdminUserCreateScreenState extends State<AdminUserCreateScreen> {
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(20),
         duration: const Duration(seconds: 3),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

@@ -42,6 +42,7 @@ class User {
   // ============================================
 
   final List<String> roles;
+  final List<String> permissions;
 
   // ============================================
   // STATISTIQUES
@@ -63,6 +64,7 @@ class User {
     this.phone,
     this.address,
     this.roles = const [],
+    this.permissions = const [],
     this.isActive = true,
     this.isBanned = false,
     this.isSuspended = false,
@@ -106,6 +108,7 @@ class User {
   // ============================================
 
   bool get isAdmin => roles.contains('admin');
+  bool get isAdminStaff => roles.contains('admin_staff');
   bool get isSeller => roles.contains('seller');
   bool get isClient => roles.contains('client');
   bool get isDeliveryDriver => roles.contains('delivery_driver');
@@ -113,6 +116,7 @@ class User {
   /// Nom du rôle principal pour l'affichage
   String get roleName {
     if (isAdmin) return 'Administrateur';
+    if (isAdminStaff) return 'Personnel administratif';
     if (isSeller) return 'Vendeur';
     if (isDeliveryDriver) return 'Livreur';
     if (isClient) return 'Client';
@@ -168,6 +172,7 @@ class User {
     String? language,
     String? currency,
     List<String>? roles,
+    List<String>? permissions,
     int? totalOrders,
     double? totalSpent,
     bool? emailVerified,
@@ -190,6 +195,7 @@ class User {
       language: language ?? this.language,
       currency: currency ?? this.currency,
       roles: roles ?? this.roles,
+      permissions: permissions ?? this.permissions,
       totalOrders: totalOrders ?? this.totalOrders,
       totalSpent: totalSpent ?? this.totalSpent,
       emailVerified: emailVerified ?? this.emailVerified,
@@ -219,6 +225,7 @@ class User {
       'language': language,
       'currency': currency,
       'roles': roles,
+      'permissions': permissions,
       'total_orders': totalOrders,
       'total_spent': totalSpent,
       'email_verified': emailVerified,

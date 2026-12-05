@@ -38,6 +38,7 @@ class Product {
   // Relations
   final Category? category;
   final Brand? brand;
+  final int? sellerId;
   final SellerSummary? seller;
   final List<ProductImage> images;
 
@@ -88,6 +89,7 @@ class Product {
     this.barcode,
     this.category,
     this.brand,
+    this.sellerId,
     this.seller,
     this.images = const [],
     this.mainImage,
@@ -325,6 +327,7 @@ class Product {
     String? barcode,
     Category? category,
     Brand? brand,
+    int? sellerId,
     SellerSummary? seller,
     List<ProductImage>? images,
     String? mainImage,
@@ -364,6 +367,7 @@ class Product {
       barcode: barcode ?? this.barcode,
       category: category ?? this.category,
       brand: brand ?? this.brand,
+      sellerId: sellerId ?? this.sellerId,
       seller: seller ?? this.seller,
       images: images ?? this.images,
       mainImage: mainImage ?? this.mainImage,

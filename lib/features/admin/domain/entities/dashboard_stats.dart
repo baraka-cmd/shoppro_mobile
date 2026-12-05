@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 /// 📊 Entité représentant les statistiques du tableau de bord administrateur.
 ///
 /// Cette entité est pure (pas de dépendances Flutter) et contient
@@ -13,43 +11,43 @@ class DashboardStats {
   // ============================================
   // STATISTIQUES GÉNÉRALES
   // ============================================
-  
+
   /// Revenu total généré (toutes commandes payées)
   final double totalRevenue;
-  
+
   /// Nombre total de commandes
   final int totalOrders;
-  
+
   /// Nombre total d'utilisateurs inscrits
   final int totalUsers;
-  
+
   /// Nombre total de produits actifs
   final int totalProducts;
-  
+
   /// Nombre total de catégories
   final int totalCategories;
-  
+
   /// Nombre total de marques
   final int totalBrands;
-  
+
   /// Valeur moyenne d'une commande (panier moyen)
   final double averageOrderValue;
-  
+
   /// Taux de conversion (commandes / visites)
   final double conversionRate;
 
   // ============================================
   // DONNÉES DE GRAPHIQUES
   // ============================================
-  
+
   /// Ventes par jour (pour le graphique des 30 derniers jours)
   /// Format : [{'date': '2026-08-01', 'amount': 150000}, ...]
   final List<Map<String, dynamic>> salesByDay;
-  
+
   /// Commandes par statut (pour le graphique circulaire)
   /// Format : {'pending': 5, 'confirmed': 10, 'delivered': 50, ...}
   final Map<String, int> ordersByStatus;
-  
+
   /// Revenus par mois (pour le graphique des 12 derniers mois)
   /// Format : [{'month': 'Jan', 'amount': 1500000}, ...]
   final List<Map<String, dynamic>> revenueByMonth;
@@ -57,11 +55,11 @@ class DashboardStats {
   // ============================================
   // TOP ÉLÉMENTS
   // ============================================
-  
+
   /// Top 5 produits les plus vendus
   /// Format : [{'name': 'Produit', 'quantity': 50, 'revenue': 500000}, ...]
   final List<Map<String, dynamic>> topProducts;
-  
+
   /// Top 5 catégories les plus vendues
   /// Format : [{'name': 'Catégorie', 'quantity': 100, 'revenue': 1000000}, ...]
   final List<Map<String, dynamic>> topCategories;
@@ -69,11 +67,11 @@ class DashboardStats {
   // ============================================
   // DONNÉES RÉCENTES
   // ============================================
-  
+
   /// 10 dernières commandes
   /// Format : [{'id': 1, 'order_number': 'CMD-...', 'customer': 'Jean', 'total': 50000, 'status': 'pending'}, ...]
   final List<Map<String, dynamic>> recentOrders;
-  
+
   /// 10 derniers utilisateurs inscrits
   /// Format : [{'id': 1, 'name': 'Jean', 'email': 'jean@...', 'created_at': '2026-08-01'}, ...]
   final List<Map<String, dynamic>> recentUsers;
@@ -81,46 +79,46 @@ class DashboardStats {
   // ============================================
   // ALERTES
   // ============================================
-  
+
   /// Produits avec stock faible (quantité <= min_stock)
   final int lowStockCount;
-  
+
   /// Liste des produits en stock faible
   /// Format : [{'id': 1, 'name': 'Produit', 'stock': 3, 'min_stock': 5}, ...]
   final List<Map<String, dynamic>> lowStockProducts;
-  
+
   /// Avis en attente de modération
   final int pendingReviewsCount;
-  
+
   /// Commandes en attente de traitement
   final int pendingOrdersCount;
-  
+
   /// Paiements en attente
   final int pendingPaymentsCount;
-  
+
   /// Retours en attente
   final int pendingReturnsCount;
 
   // ============================================
   // PERFORMANCE
   // ============================================
-  
+
   /// Nombre total de visites
   final int totalVisits;
-  
+
   /// Nombre total de favoris
   final int totalFavorites;
-  
+
   /// Nombre total d'avis
   final int totalReviews;
-  
+
   /// Note moyenne des produits
   final double averageRating;
 
   // ============================================
   // CONSTRUCTEUR
   // ============================================
-  
+
   const DashboardStats({
     required this.totalRevenue,
     required this.totalOrders,
@@ -152,7 +150,7 @@ class DashboardStats {
   // ============================================
   // VALEURS PAR DÉFAUT (VIDE)
   // ============================================
-  
+
   /// Retourne une instance vide (utile pour l'état initial)
   factory DashboardStats.empty() {
     return const DashboardStats(
@@ -187,7 +185,7 @@ class DashboardStats {
   // ============================================
   // GETTERS CALCULÉS
   // ============================================
-  
+
   /// Vrai s'il y a des alertes à afficher
   bool get hasAlerts =>
       lowStockCount > 0 ||
@@ -223,7 +221,7 @@ class DashboardStats {
 
   /// Formatage du taux de conversion en pourcentage
   String get conversionRateFormatted {
-    return '${conversionRate.toStringAsFixed(2)}%';
+    return 'Non mesuré';
   }
 
   /// Formatage de la note moyenne
@@ -234,12 +232,12 @@ class DashboardStats {
   // ============================================
   // HELPERS PRIVÉS
   // ============================================
-  
+
   /// Formate un montant en FCFA avec séparateurs de milliers
   String _formatCurrency(double amount) {
     final buffer = StringBuffer();
     final amountStr = amount.round().toString();
-    
+
     for (int i = 0; i < amountStr.length; i++) {
       buffer.write(amountStr[i]);
       final remaining = amountStr.length - i - 1;
@@ -247,14 +245,14 @@ class DashboardStats {
         buffer.write(' ');
       }
     }
-    
+
     return '$buffer FCFA';
   }
 
   // ============================================
   // SERIALIZATION
   // ============================================
-  
+
   /// Convertit l'entité en Map pour la sérialisation
   Map<String, dynamic> toJson() {
     return {
@@ -298,34 +296,56 @@ class DashboardStats {
       averageOrderValue: (json['average_order_value'] as num?)?.toDouble() ?? 0,
       conversionRate: (json['conversion_rate'] as num?)?.toDouble() ?? 0,
       salesByDay: List<Map<String, dynamic>>.from(
-        (json['sales_by_day'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['sales_by_day'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
-      ordersByStatus: Map<String, int>.from(
-        json['orders_by_status'] ?? {},
-      ),
+      ordersByStatus: Map<String, int>.from(json['orders_by_status'] ?? {}),
       revenueByMonth: List<Map<String, dynamic>>.from(
-        (json['revenue_by_month'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['revenue_by_month'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       topProducts: List<Map<String, dynamic>>.from(
-        (json['top_products'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['top_products'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       topCategories: List<Map<String, dynamic>>.from(
-        (json['top_categories'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['top_categories'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       recentOrders: List<Map<String, dynamic>>.from(
-        (json['recent_orders'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['recent_orders'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       recentUsers: List<Map<String, dynamic>>.from(
-        (json['recent_users'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['recent_users'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       lowStockCount: (json['low_stock_count'] as num?)?.toInt() ?? 0,
       lowStockProducts: List<Map<String, dynamic>>.from(
-        (json['low_stock_products'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['low_stock_products'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
-      pendingReviewsCount: (json['pending_reviews_count'] as num?)?.toInt() ?? 0,
+      pendingReviewsCount:
+          (json['pending_reviews_count'] as num?)?.toInt() ?? 0,
       pendingOrdersCount: (json['pending_orders_count'] as num?)?.toInt() ?? 0,
-      pendingPaymentsCount: (json['pending_payments_count'] as num?)?.toInt() ?? 0,
-      pendingReturnsCount: (json['pending_returns_count'] as num?)?.toInt() ?? 0,
+      pendingPaymentsCount:
+          (json['pending_payments_count'] as num?)?.toInt() ?? 0,
+      pendingReturnsCount:
+          (json['pending_returns_count'] as num?)?.toInt() ?? 0,
       totalVisits: (json['total_visits'] as num?)?.toInt() ?? 0,
       totalFavorites: (json['total_favorites'] as num?)?.toInt() ?? 0,
       totalReviews: (json['total_reviews'] as num?)?.toInt() ?? 0,
@@ -336,7 +356,7 @@ class DashboardStats {
   // ============================================
   // COPYWITH
   // ============================================
-  
+
   /// Crée une copie avec des champs modifiés
   DashboardStats copyWith({
     double? totalRevenue,
@@ -397,7 +417,7 @@ class DashboardStats {
   // ============================================
   // ÉGALITÉ ET HASHCODE
   // ============================================
-  
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -423,7 +443,7 @@ class DashboardStats {
   // ============================================
   // TOSTRING
   // ============================================
-  
+
   @override
   String toString() {
     return 'DashboardStats('

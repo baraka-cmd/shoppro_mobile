@@ -16,10 +16,12 @@
 
 // Flutter
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 // Core
 import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 // ============================================
 // MODÈLE D'ONGLET
@@ -118,6 +120,7 @@ class AdminBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final navItems = _visibleNavItems(context);
     return Container(
       height: 60,
       decoration: BoxDecoration(
@@ -131,15 +134,28 @@ class AdminBottomNavBar extends StatelessWidget {
         ],
       ),
       child: Row(
-        children: _navItems.asMap().entries.map((entry) {
+        children: navItems.asMap().entries.map((entry) {
           final index = entry.key;
           final item = entry.value;
-          return Expanded(
-            child: _buildNavItem(item, index),
-          );
+          return Expanded(child: _buildNavItem(item, index));
         }).toList(),
       ),
     );
+  }
+
+  List<AdminNavItem> _visibleNavItems(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    if (user == null || user.isAdmin) return _navItems;
+    final permissions = {
+      AppRoutes.adminProducts: 'admin.products.view',
+      AppRoutes.adminOrders: 'admin.orders.view',
+      AppRoutes.adminReviews: 'admin.reviews.view',
+    };
+    return _navItems.where((item) {
+      if (item.route.isEmpty) return true;
+      final permission = permissions[item.route];
+      return permission != null && user.permissions.contains(permission);
+    }).toList();
   }
 
   // ============================================
@@ -184,10 +200,7 @@ class AdminBottomNavBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppColors.error,
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.surface,
-                          width: 2,
-                        ),
+                        border: Border.all(color: AppColors.surface, width: 2),
                       ),
                       constraints: const BoxConstraints(
                         minWidth: 16,

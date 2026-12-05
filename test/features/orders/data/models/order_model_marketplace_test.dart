@@ -109,6 +109,60 @@ void main() {
       expect(order.sellerGroups.single.label, 'Boutique Lumiere');
     });
 
+    test('parses explicit item ownership and per-seller shipment details', () {
+      final order = OrderModel.fromJson({
+        'id': 11,
+        'order_number': 'CMD-11',
+        'total': 17000,
+        'created_at': '2026-11-20T10:00:00.000Z',
+        'items': [
+          {
+            ..._orderItem(
+              id: 1,
+              productId: 101,
+              sellerId: 17,
+              sellerStatus: 'shipped',
+              price: 12000,
+              seller: {
+                'id': 52,
+                'shop_name': 'Boutique Lumiere',
+                'shop_slug': 'boutique-lumiere',
+              },
+            ),
+            'seller_identity_known': true,
+            'order_shipment_id': 4,
+          },
+          {
+            ..._orderItem(id: 2, productId: 102, sellerId: null, price: 5000),
+            'seller_identity_known': true,
+          },
+        ],
+        'shipments': [
+          {
+            'id': 4,
+            'fulfillment_type': 'seller',
+            'seller_id': 17,
+            'seller': {
+              'id': 52,
+              'shop_name': 'Boutique Lumiere',
+              'shop_slug': 'boutique-lumiere',
+            },
+            'item_ids': [1],
+            'status': 'in_transit',
+            'tracking_number': 'TRACK-4',
+          },
+        ],
+      });
+
+      expect(order.items.first.sellerIdentityKnown, isTrue);
+      expect(order.items.first.seller?.shopName, 'Boutique Lumiere');
+      expect(order.items.last.sellerIdentityKnown, isTrue);
+      expect(order.items.last.sellerId, isNull);
+      expect(order.shipments.single.label, 'Colis Boutique Lumiere');
+      expect(order.shipments.single.itemIds, [1]);
+      expect(order.shipments.single.trackingNumber, 'TRACK-4');
+    });
+
     test('parses variant and seller workflow timestamps', () {
       final item = OrderItemModel.fromJson(
         _orderItem(

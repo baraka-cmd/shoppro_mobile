@@ -13,8 +13,10 @@
 /// Rôle d'un utilisateur dans le système
 enum AdminUserRole {
   admin('admin', 'Administrateur'),
+  adminStaff('admin_staff', 'Personnel admin'),
   seller('seller', 'Vendeur'),
-  client('client', 'Client');
+  client('client', 'Client'),
+  deliveryDriver('delivery_driver', 'Livreur');
 
   final String code;
   final String displayName;
@@ -51,6 +53,9 @@ enum AdminUserStatus {
   const AdminUserStatus(this.code, this.displayName);
 
   static AdminUserStatus fromCode(String? code) {
+    if (code == 'deactivated' || code == 'disabled') {
+      return AdminUserStatus.inactive;
+    }
     return AdminUserStatus.values.firstWhere(
       (status) => status.code == code,
       orElse: () => AdminUserStatus.inactive,
@@ -240,6 +245,7 @@ class AdminUser {
 
   /// Vrai si l'utilisateur est admin
   bool get isAdmin => roles.contains(AdminUserRole.admin);
+  bool get isAdminStaff => roles.contains(AdminUserRole.adminStaff);
 
   /// Vrai si l'utilisateur est vendeur
   bool get isSeller => roles.contains(AdminUserRole.seller);
@@ -330,8 +336,18 @@ class AdminUser {
   String _formatDate(DateTime? date) {
     if (date == null) return '';
     const months = [
-      'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-      'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -387,8 +403,12 @@ class AdminUser {
       emailVerifiedAt: json['email_verified_at'] != null
           ? DateTime.tryParse(json['email_verified_at'] as String)
           : null,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+      updatedAt:
+          DateTime.tryParse(json['updated_at'] as String? ?? '') ??
+          DateTime.now(),
       firstName: json['first_name'] as String?,
       lastName: json['last_name'] as String?,
       phone: json['phone'] as String?,
@@ -401,13 +421,17 @@ class AdminUser {
       address: json['address'] as String?,
       language: json['language'] as String? ?? 'fr',
       currency: json['currency'] as String? ?? 'FCFA',
-      roles: (json['roles'] as List?)
-          ?.map((r) => AdminUserRole.fromCode(r as String?))
-          .toList() ?? const [AdminUserRole.client],
-      permissions: (json['permissions'] as List?)
-          ?.map((p) => p as String)
-          .toList() ?? const [],
-      status: AdminUserStatus.fromCode(json['status'] as String?),
+      roles:
+          (json['roles'] as List?)
+              ?.map((r) => AdminUserRole.fromCode(r as String?))
+              .toList() ??
+          const [AdminUserRole.client],
+      permissions:
+          (json['permissions'] as List?)?.map((p) => p as String).toList() ??
+          const [],
+      status: AdminUserStatus.fromCode(
+        (json['account_status'] ?? json['status']) as String?,
+      ),
       isActive: json['is_active'] as bool? ?? true,
       isVerified: json['is_verified'] as bool? ?? false,
       totalOrders: (json['total_orders'] as num?)?.toInt() ?? 0,
@@ -506,9 +530,7 @@ class AdminUser {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AdminUser &&
-        other.id == id &&
-        other.email == email;
+    return other is AdminUser && other.id == id && other.email == email;
   }
 
   @override

@@ -55,6 +55,8 @@ class AdminProductsScreen extends StatefulWidget {
 // ============================================
 
 class _AdminProductsScreenState extends State<AdminProductsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
   // ============================================
   // INIT
   // ============================================
@@ -65,6 +67,12 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AdminProductProvider>().loadProducts();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   // ============================================
@@ -105,10 +113,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
         if (provider.isLoading) {
           return const SingleChildScrollView(
             padding: EdgeInsets.all(16),
-            child: AdminLoadingState(
-              type: AdminLoadingType.list,
-              itemCount: 6,
-            ),
+            child: AdminLoadingState(type: AdminLoadingType.list, itemCount: 6),
           );
         }
 
@@ -154,8 +159,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
             // ============================================
             // PAGINATION SIMPLE
             // ============================================
-            if (provider.products.isNotEmpty)
-              _buildPagination(provider),
+            if (provider.products.isNotEmpty) _buildPagination(provider),
           ],
         );
       },
@@ -171,31 +175,52 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          bottom: BorderSide(color: AppColors.borderColor),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.borderColor)),
       ),
-      child: Row(
+      child: Column(
         children: [
-          // Compteur
-          Flexible(
-            child: Text(
-              '${provider.productsCount} produits',
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textTertiary,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: provider.searchLocally,
+            decoration: InputDecoration(
+              hintText: 'Rechercher un produit, SKU ou code-barres',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchController.clear();
+                        provider.searchLocally('');
+                      },
+                    ),
+              isDense: true,
+              border: const OutlineInputBorder(),
             ),
           ),
-          const Spacer(),
-          // Filtre catégorie compact
-          _buildCompactFilter(
-            icon: Icons.category_outlined,
-            onTap: () => _showFilterSheet(provider),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  '${provider.productsCount} produits',
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textTertiary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Spacer(),
+              _buildCompactFilter(
+                icon: Icons.tune,
+                onTap: () => _showFilterSheet(provider),
+              ),
+            ],
           ),
         ],
       ),
@@ -224,63 +249,242 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
 
   /// Affiche le bottom sheet de filtres.
   void _showFilterSheet(AdminProductProvider provider) {
+    var categoryId = provider.filterCategoryId;
+    var brandId = provider.filterBrandId;
+    var sellerId = provider.filterSellerId;
+    var ownerType = provider.filterOwnerType;
+    var status = provider.filterStatus;
+    var visibility = provider.filterVisibility;
+
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Filtrer les produits',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.8,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Filtrer les produits',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<int?>(
+                        initialValue: categoryId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Catégorie',
+                        ),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Toutes les catégories'),
+                          ),
+                          ...provider.categories.map(
+                            (category) => DropdownMenuItem<int?>(
+                              value: category.id,
+                              child: Text(
+                                category.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setSheetState(() => categoryId = value),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int?>(
+                        initialValue: brandId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Marque'),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Toutes les marques'),
+                          ),
+                          ...provider.brands.map(
+                            (brand) => DropdownMenuItem<int?>(
+                              value: brand.id,
+                              child: Text(
+                                brand.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setSheetState(() => brandId = value),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        initialValue: ownerType,
+                        decoration: const InputDecoration(
+                          labelText: 'Propriétaire',
+                        ),
+                        items: const [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Tous'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'platform',
+                            child: Text('Catalogue plateforme'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'seller',
+                            child: Text('Produits vendeurs'),
+                          ),
+                        ],
+                        onChanged: (value) => setSheetState(() {
+                          ownerType = value;
+                          if (value != 'seller') sellerId = null;
+                        }),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int?>(
+                        initialValue: sellerId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Vendeur'),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Tous les vendeurs'),
+                          ),
+                          ...provider.owners.map(
+                            (owner) => DropdownMenuItem<int?>(
+                              value: owner.id,
+                              child: Text(
+                                owner.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: ownerType == 'platform'
+                            ? null
+                            : (value) => setSheetState(() {
+                                sellerId = value;
+                                if (value != null) ownerType = 'seller';
+                              }),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        initialValue: status,
+                        decoration: const InputDecoration(
+                          labelText: 'État du produit',
+                        ),
+                        items: const [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Tous les états'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'active',
+                            child: Text('Actifs'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'inactive',
+                            child: Text('Inactifs'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'low_stock',
+                            child: Text('Stock faible'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'out_of_stock',
+                            child: Text('Rupture'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'on_sale',
+                            child: Text('En promotion'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'featured',
+                            child: Text('En vedette'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'deleted',
+                            child: Text('Archivés'),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setSheetState(() => status = value),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        initialValue: visibility,
+                        decoration: const InputDecoration(
+                          labelText: 'Visibilité client',
+                        ),
+                        items: const [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Toutes les visibilités'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'visible',
+                            child: Text('Visible'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'hidden',
+                            child: Text('Masqué'),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setSheetState(() => visibility = value),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () {
+                              provider.clearFilters();
+                              _searchController.clear();
+                              Navigator.of(sheetContext).pop();
+                            },
+                            child: const Text('Effacer'),
+                          ),
+                          const Spacer(),
+                          FilledButton(
+                            onPressed: () {
+                              provider.applyFilters(
+                                categoryId: categoryId,
+                                brandId: brandId,
+                                sellerId: sellerId,
+                                ownerType: ownerType,
+                                status: status,
+                                visibility: visibility,
+                              );
+                              Navigator.of(sheetContext).pop();
+                            },
+                            child: const Text('Appliquer'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 16),
-              // Catégories en chips
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: provider.categories.map((category) {
-                  return InkWell(
-                    onTap: () {
-                      provider.filterByCategory(category.id);
-                      Navigator.pop(context);
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.infoLight,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        category.name,
-                        style: const TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.infoDark,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -291,6 +495,20 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
   // ============================================
 
   Widget _buildProductCard(dynamic product, AdminProductProvider provider) {
+    var ownerLabel = 'Vendeur #${product.sellerId ?? ''}';
+    if (product.sellerId == null) {
+      ownerLabel = 'Catalogue plateforme';
+    } else {
+      for (final owner in provider.owners) {
+        if (owner.id == product.sellerId) {
+          ownerLabel = owner.storeName?.trim().isNotEmpty == true
+              ? owner.storeName!
+              : owner.name;
+          break;
+        }
+      }
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -347,6 +565,17 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    Text(
+                      ownerLabel,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.info,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
@@ -375,10 +604,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
           Wrap(
             spacing: 8,
             runSpacing: 6,
-            children: [
-              _buildStockBadge(product),
-              _buildStatusBadge(product),
-            ],
+            children: [_buildStockBadge(product), _buildStatusBadge(product)],
           ),
 
           const SizedBox(height: 10),
@@ -402,7 +628,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
               ),
               const SizedBox(width: 6),
               _buildActionButton(
-                label: 'Supprimer',
+                label: 'Archiver',
                 icon: Icons.delete_outline,
                 color: AppColors.error,
                 onTap: () => _confirmDelete(provider, product),
@@ -484,7 +710,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
           fontFamily: 'Poppins',
           fontSize: 10,
           fontWeight: FontWeight.w600,
-          color: isActive ? AppColors.successDark : AppColors.statusInactiveText,
+          color: isActive
+              ? AppColors.successDark
+              : AppColors.statusInactiveText,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -537,9 +765,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.borderColor),
-        ),
+        border: Border(top: BorderSide(color: AppColors.borderColor)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -581,13 +807,17 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     );
   }
 
-  Future<void> _confirmDelete(AdminProductProvider provider, dynamic product) async {
+  Future<void> _confirmDelete(
+    AdminProductProvider provider,
+    dynamic product,
+  ) async {
     final result = await AdminConfirmDialog.show(
       context: context,
-      title: 'Supprimer ce produit ?',
-      message: 'Cette action est irréversible.',
+      title: 'Archiver ce produit ?',
+      message:
+          'Le produit sera retiré du catalogue sans supprimer son historique.',
       type: AdminDialogType.danger,
-      confirmLabel: 'Supprimer',
+      confirmLabel: 'Archiver',
     );
 
     if (result == true) {

@@ -260,6 +260,7 @@ class RoleBasedAppBar extends StatelessWidget implements PreferredSizeWidget {
   Color _getColorForRole(UserRole role) {
     switch (role) {
       case UserRole.admin:
+      case UserRole.adminStaff:
         return AppColors.primaryDark;
       case UserRole.seller:
         return AppColors.warning;

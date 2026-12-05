@@ -41,7 +41,7 @@ class AdminUserProvider extends ChangeNotifier {
   final AdminUserRepository _repository;
 
   AdminUserProvider({AdminUserRepository? repository})
-      : _repository = repository ?? AdminUserRepositoryImpl();
+    : _repository = repository ?? AdminUserRepositoryImpl();
 
   // ============================================
   // ÉTAT
@@ -54,6 +54,7 @@ class AdminUserProvider extends ChangeNotifier {
   int _perPage = 20;
   bool _hasMore = true;
   int _totalUsers = 0;
+  Map<String, int> _roleCounts = {};
 
   // Détail
   AdminUser? _currentUser;
@@ -80,6 +81,7 @@ class AdminUserProvider extends ChangeNotifier {
   int get perPage => _perPage;
   bool get hasMore => _hasMore;
   int get totalUsers => _totalUsers;
+  Map<String, int> get roleCounts => Map.unmodifiable(_roleCounts);
   bool get isLoading => _status == AdminUserStatus2.loading;
   bool get isLoaded => _status == AdminUserStatus2.loaded;
   bool get isLoadingMore => _status == AdminUserStatus2.loadingMore;
@@ -124,6 +126,12 @@ class AdminUserProvider extends ChangeNotifier {
       );
 
       _users = users.map(_normalizeUser).toList();
+      final stats = await Future.wait<dynamic>([
+        _repository.getTotalUsersCount(),
+        _repository.getUsersCountByRole(),
+      ]);
+      _totalUsers = stats[0] as int;
+      _roleCounts = stats[1] as Map<String, int>;
       _hasMore = users.length >= _perPage;
       _status = AdminUserStatus2.loaded;
     } catch (e) {
@@ -465,7 +473,7 @@ class AdminUserProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> banUser(int id, {String? reason}) async {
+  Future<bool> banUser(int id, {required String reason}) async {
     _status = AdminUserStatus2.updating;
     notifyListeners();
 
@@ -488,12 +496,17 @@ class AdminUserProvider extends ChangeNotifier {
   Future<bool> suspendUser(
     int id, {
     Duration duration = const Duration(days: 7),
+    required String reason,
   }) async {
     _status = AdminUserStatus2.updating;
     notifyListeners();
 
     try {
-      final success = await _repository.suspendUser(id, duration: duration);
+      final success = await _repository.suspendUser(
+        id,
+        duration: duration,
+        reason: reason,
+      );
       if (success) {
         await _reloadUserOrList(id, AdminUserStatus.suspended);
       }
@@ -509,24 +522,43 @@ class AdminUserProvider extends ChangeNotifier {
   }
 
   Future<bool> unsuspendUser(int id) async {
-  _status = AdminUserStatus2.updating;
-  notifyListeners();
+    _status = AdminUserStatus2.updating;
+    notifyListeners();
 
-  try {
-    final success = await _repository.unsuspendUser(id);
-    if (success) {
-      await _reloadUserOrList(id, AdminUserStatus.active);
+    try {
+      final success = await _repository.unsuspendUser(id);
+      if (success) {
+        await _reloadUserOrList(id, AdminUserStatus.active);
+      }
+      _status = AdminUserStatus2.loaded;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _status = AdminUserStatus2.error; // ✅ CORRIGÉ
+      notifyListeners();
+      return false;
     }
-    _status = AdminUserStatus2.loaded;
-    notifyListeners();
-    return success;
-  } catch (e) {
-    _errorMessage = e.toString();
-    _status = AdminUserStatus2.error;   // ✅ CORRIGÉ
-    notifyListeners();
-    return false;
   }
-}
+
+  Future<bool> unbanUser(int id) async {
+    _status = AdminUserStatus2.updating;
+    notifyListeners();
+    try {
+      final success = await _repository.unbanUser(id);
+      if (success) {
+        await _reloadUserOrList(id, AdminUserStatus.active);
+      }
+      _status = AdminUserStatus2.loaded;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _status = AdminUserStatus2.error;
+      notifyListeners();
+      return false;
+    }
+  }
   // ============================================
   // SÉLECTION
   // ============================================

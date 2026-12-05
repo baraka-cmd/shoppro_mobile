@@ -12,6 +12,9 @@ import '../../../../routes/app_routes.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../driver/presentation/pages/driver_dashboard_screen.dart';
+import '../../../admin/presentation/pages/admin_kyc_screen.dart';
+import '../../../admin/presentation/pages/admin_sellers_screen.dart';
+import '../../../admin/presentation/pages/admin_users_screen.dart';
 
 class RoleDashboard extends StatelessWidget {
   final Widget? clientDashboard;
@@ -35,6 +38,18 @@ class RoleDashboard extends StatelessWidget {
     switch (currentRole) {
       case UserRole.admin:
         return adminDashboard ?? const AdminDashboard();
+      case UserRole.adminStaff:
+        final permissions = authProvider.user?.permissions ?? const [];
+        if (permissions.contains('admin.sellers.view')) {
+          return const AdminSellersScreen();
+        }
+        if (permissions.contains('admin.kyc.view')) {
+          return const AdminKycScreen();
+        }
+        if (permissions.contains('admin.users.view')) {
+          return const AdminUsersScreen();
+        }
+        return guestDashboard ?? const GuestDashboard();
       case UserRole.seller:
         return sellerDashboard ?? const SellerDashboard();
       case UserRole.deliveryDriver:

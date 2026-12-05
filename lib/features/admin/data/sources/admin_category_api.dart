@@ -22,9 +22,12 @@ class AdminCategoryApi {
   AdminCategoryApi({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
   /// Récupère toutes les catégories.
-  Future<Map<String, dynamic>> getCategories() async {
+  Future<Map<String, dynamic>> getCategories({int perPage = 100}) async {
     try {
-      final response = await _dio.get('/categories');
+      final response = await _dio.get(
+        '/admin/categories',
+        queryParameters: {'per_page': perPage},
+      );
       return _parseResponse(response);
     } on DioException catch (e) {
       throw _handleError(e);

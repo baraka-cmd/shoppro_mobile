@@ -133,9 +133,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
 
-    // Un nouveau compte est toujours un client → /home
     Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.home,
+      authProvider.getRedirectRoute(),
       (route) => false,
     );
   }
@@ -204,6 +203,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    tooltip: 'Retour au choix du compte',
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacementNamed(AppRoutes.register),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                ),
                 // ============================================
                 // EN-TÊTE
                 // ============================================

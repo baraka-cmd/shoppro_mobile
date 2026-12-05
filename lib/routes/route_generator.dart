@@ -23,6 +23,8 @@ import '../features/auth/presentation/pages/splash_screen.dart';
 import '../features/auth/presentation/pages/onboarding_screen.dart';
 import '../features/auth/presentation/pages/login_screen.dart';
 import '../features/auth/presentation/pages/register_screen.dart';
+import '../features/auth/presentation/pages/registration_type_screen.dart';
+import '../features/auth/presentation/pages/seller_register_screen.dart';
 import '../features/auth/presentation/pages/forgot_password_screen.dart';
 
 // ============================================
@@ -90,7 +92,12 @@ import '../features/stock/presentation/pages/stock_detail_screen.dart';
 import '../features/admin/presentation/pages/admin_dashboard_screen.dart';
 import '../features/admin/presentation/pages/admin_stats_screen.dart';
 import '../features/admin/presentation/pages/admin_sales_report_screen.dart';
+import '../features/admin/presentation/pages/admin_marketplace_reports_screen.dart';
 import '../features/admin/presentation/pages/admin_notifications_screen.dart';
+import '../features/admin/presentation/pages/admin_notification_campaigns_screen.dart';
+import '../features/admin/presentation/pages/admin_audit_screen.dart';
+import '../features/admin/presentation/pages/admin_legal_screen.dart';
+import '../features/admin/presentation/pages/admin_faq_screen.dart';
 
 // ============================================
 // IMPORTS ADMIN - PRODUITS & CATÉGORIES & MARQUES
@@ -136,13 +143,12 @@ import '../features/support/presentation/pages/support_screen.dart';
 
 import '../features/products/presentation/pages/all_reviews_screen.dart';
 import '../features/admin/presentation/pages/admin_user_create_screen.dart';
+import '../features/admin/presentation/pages/admin_sellers_screen.dart';
+import '../features/admin/presentation/pages/admin_kyc_screen.dart';
+import '../features/admin/presentation/pages/admin_access_screen.dart';
 import '../features/admin/presentation/pages/admin_review_detail_screen.dart';
 
 import '../features/seller/presentation/pages/seller_dashboard_screen.dart';
-import '../features/seller/presentation/pages/seller_coming_soon_screen.dart';
-// Dans lib/routes/route_generator.dart
-import '../features/seller/presentation/pages/seller_products_screen.dart';
-
 import '../features/seller/presentation/pages/seller_products_screen.dart';
 import '../features/seller/presentation/pages/seller_product_form_screen.dart';
 import '../features/seller/domain/entities/seller_product.dart';
@@ -190,7 +196,19 @@ class RouteGenerator {
         return _buildRoute(settings: settings, page: const LoginScreen());
 
       case AppRoutes.register:
+        return _buildRoute(
+          settings: settings,
+          page: const RegistrationTypeScreen(),
+        );
+
+      case AppRoutes.registerClient:
         return _buildRoute(settings: settings, page: const RegisterScreen());
+
+      case AppRoutes.registerSeller:
+        return _buildRoute(
+          settings: settings,
+          page: const SellerRegisterScreen(),
+        );
 
       case AppRoutes.forgotPassword:
         return _buildRoute(
@@ -470,6 +488,12 @@ class RouteGenerator {
           page: const AdminSalesReportScreen(),
         );
 
+      case AppRoutes.adminMarketplaceReports:
+        return _buildRoute(
+          settings: settings,
+          page: const AdminMarketplaceReportsScreen(),
+        );
+
       // ============================================
       // 👑 ROUTE ADMIN - NOTIFICATIONS
       // ============================================
@@ -478,6 +502,21 @@ class RouteGenerator {
           settings: settings,
           page: const AdminNotificationsScreen(),
         );
+
+      case AppRoutes.adminNotificationCampaigns:
+        return _buildRoute(
+          settings: settings,
+          page: const AdminNotificationCampaignsScreen(),
+        );
+
+      case AppRoutes.adminAudit:
+        return _buildRoute(settings: settings, page: const AdminAuditScreen());
+
+      case AppRoutes.adminLegal:
+        return _buildRoute(settings: settings, page: const AdminLegalScreen());
+
+      case AppRoutes.adminFaq:
+        return _buildRoute(settings: settings, page: const AdminFaqScreen());
 
       // ============================================
       // 👑 ROUTE ADMIN - PRODUITS
@@ -556,6 +595,34 @@ class RouteGenerator {
       // ============================================
       case AppRoutes.adminUsers:
         return _buildRoute(settings: settings, page: const AdminUsersScreen());
+
+      case AppRoutes.adminSellers:
+        return _buildRoute(
+          settings: settings,
+          page: const AdminSellersScreen(),
+        );
+
+      case AppRoutes.adminSellerDetail:
+        return _buildRoute(
+          settings: settings,
+          page: AdminSellerDetailScreen(
+            sellerId: arguments?['seller_id'] as int? ?? 0,
+          ),
+        );
+
+      case AppRoutes.adminKyc:
+        return _buildRoute(settings: settings, page: const AdminKycScreen());
+
+      case AppRoutes.adminKycDetail:
+        return _buildRoute(
+          settings: settings,
+          page: AdminKycDetailScreen(
+            submissionId: arguments?['submission_id'] as int? ?? 0,
+          ),
+        );
+
+      case AppRoutes.adminAccess:
+        return _buildRoute(settings: settings, page: const AdminAccessScreen());
 
       // ============================================
       // 👑 ROUTE ADMIN - DÉTAIL UTILISATEUR
@@ -742,7 +809,13 @@ class RouteGenerator {
   }) {
     return PageRouteBuilder(
       settings: settings,
-      pageBuilder: (context, animation, secondaryAnimation) => page,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        final routeName = settings.name;
+        if (routeName != null && routeName.startsWith('/admin')) {
+          return RoleRouteGuard.adminGate(routeName: routeName, child: page);
+        }
+        return page;
+      },
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(
           opacity: animation,

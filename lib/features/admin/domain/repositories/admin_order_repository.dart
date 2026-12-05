@@ -23,6 +23,7 @@
 
 // Entities (autres features)
 import '../../../orders/domain/entities/order.dart';
+import '../entities/admin_order_seller.dart';
 
 // ============================================
 // INTERFACE PRINCIPALE
@@ -58,12 +59,16 @@ abstract class AdminOrderRepository {
     String? status,
     String? paymentStatus,
     int? userId,
+    int? sellerId,
     String? searchQuery,
     DateTime? startDate,
     DateTime? endDate,
     String? sortBy,
     String? sortDirection,
   });
+
+  /// Vendeurs pouvant être utilisés dans les filtres de commandes.
+  Future<List<AdminOrderSeller>> getSellersWithOrders();
 
   /// Recherche des commandes par numéro.
   ///
@@ -73,46 +78,25 @@ abstract class AdminOrderRepository {
   Future<List<Order>> searchOrders(String query, {int limit = 20});
 
   /// Récupère les commandes en attente de traitement.
-  Future<List<Order>> getPendingOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getPendingOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes confirmées.
-  Future<List<Order>> getConfirmedOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getConfirmedOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes en cours de traitement.
-  Future<List<Order>> getProcessingOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getProcessingOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes expédiées.
-  Future<List<Order>> getShippedOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getShippedOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes livrées.
-  Future<List<Order>> getDeliveredOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getDeliveredOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes annulées.
-  Future<List<Order>> getCancelledOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getCancelledOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes retournées.
-  Future<List<Order>> getReturnedOrders({
-    int page = 1,
-    int perPage = 20,
-  });
+  Future<List<Order>> getReturnedOrders({int page = 1, int perPage = 20});
 
   /// Récupère les commandes d'un client spécifique.
   ///
@@ -201,7 +185,11 @@ abstract class AdminOrderRepository {
   /// - [orderId] : Identifiant de la commande
   /// - [trackingNumber] : Numéro de suivi (optionnel)
   /// - [carrier] : Transporteur (optionnel)
-  Future<bool> shipOrder(int orderId, {String? trackingNumber, String? carrier});
+  Future<bool> shipOrder(
+    int orderId, {
+    String? trackingNumber,
+    String? carrier,
+  });
 
   /// Marque une commande comme livrée.
   ///

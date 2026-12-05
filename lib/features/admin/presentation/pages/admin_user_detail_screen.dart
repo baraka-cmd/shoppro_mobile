@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 // Core
 import '../../../../core/constants/app_colors.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Providers
 import '../providers/admin_user_provider.dart';
@@ -48,10 +49,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
       duration: const Duration(milliseconds: 350),
     );
 
-    _fadeIn = CurvedAnimation(
-      parent: _entryController,
-      curve: Curves.easeOut,
-    );
+    _fadeIn = CurvedAnimation(parent: _entryController, curve: Curves.easeOut);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUserDetail();
@@ -267,10 +265,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
             spacing: 8,
             runSpacing: 8,
             alignment: WrapAlignment.center,
-            children: [
-              _buildRoleBadge(user),
-              _buildStatusBadge(user),
-            ],
+            children: [_buildRoleBadge(user), _buildStatusBadge(user)],
           ),
 
           // Téléphone
@@ -278,10 +273,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
             const SizedBox(height: 20),
             Container(height: 1, color: AppColors.borderColor),
             const SizedBox(height: 16),
-            _buildProfileInfoRow(
-              Icons.phone_outlined,
-              user.phone!,
-            ),
+            _buildProfileInfoRow(Icons.phone_outlined, user.phone!),
           ],
 
           // Localisation
@@ -290,19 +282,17 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
             const SizedBox(height: 8),
             _buildProfileInfoRow(
               Icons.location_on_outlined,
-              [user.city, user.country]
-                  .where((e) => e != null && e.isNotEmpty)
-                  .join(', '),
+              [
+                user.city,
+                user.country,
+              ].where((e) => e != null && e.isNotEmpty).join(', '),
             ),
           ],
 
           // Adresse
           if (user.address != null && user.address!.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _buildProfileInfoRow(
-              Icons.home_outlined,
-              user.address!,
-            ),
+            _buildProfileInfoRow(Icons.home_outlined, user.address!),
           ],
 
           // Date de création
@@ -652,10 +642,8 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
           _buildInfoRow('ID', '${user.id}'),
           _buildInfoRow('Nom complet', user.fullName),
           _buildInfoRow('Email', user.email),
-          if (user.firstName != null)
-            _buildInfoRow('Prénom', user.firstName!),
-          if (user.lastName != null)
-            _buildInfoRow('Nom', user.lastName!),
+          if (user.firstName != null) _buildInfoRow('Prénom', user.firstName!),
+          if (user.lastName != null) _buildInfoRow('Nom', user.lastName!),
           if (user.phone != null && user.phone!.isNotEmpty)
             _buildInfoRow('Téléphone', user.phone!),
           if (user.country != null && user.country!.isNotEmpty)
@@ -669,24 +657,15 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
           _buildInfoRow(
             'Email vérifié',
             user.isVerified ? 'Oui' : 'Non',
-            valueColor: user.isVerified
-                ? AppColors.success
-                : AppColors.warning,
+            valueColor: user.isVerified ? AppColors.success : AppColors.warning,
           ),
-          _buildInfoRow(
-            'Dernière activité',
-            user.lastActivityFormatted,
-          ),
+          _buildInfoRow('Dernière activité', user.lastActivityFormatted),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(
-    String label,
-    String value, {
-    Color? valueColor,
-  }) {
+  Widget _buildInfoRow(String label, String value, {Color? valueColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -723,10 +702,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
   // SECTION : ACTIONS
   // ============================================
 
-  Widget _buildActionsSection(
-    AdminUserProvider provider,
-    AdminUser user,
-  ) {
+  Widget _buildActionsSection(AdminUserProvider provider, AdminUser user) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -760,95 +736,112 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
     AdminUser user,
   ) {
     final actions = <Widget>[];
+    final actor = context.watch<AuthProvider>().user;
+    final canUpdate =
+        actor != null &&
+        (actor.isAdmin || actor.permissions.contains('admin.users.update'));
+    final canSuspend =
+        actor != null &&
+        (actor.isAdmin || actor.permissions.contains('admin.users.suspend'));
+    final canBan =
+        actor != null &&
+        (actor.isAdmin || actor.permissions.contains('admin.users.ban'));
 
     // Activer (si inactif ou suspendu)
-    if (!user.isActive || user.isSuspended) {
-      actions.add(_buildActionButton(
-        label: 'Activer',
-        icon: Icons.check_circle_outline_rounded,
-        color: AppColors.success,
-        onTap: provider.isUpdating
-            ? null
-            : () => _executeAction(
-                  provider,
-                  'activate',
-                  user,
-                ),
-      ));
+    if (!user.isBanned && (!user.isActive || user.isSuspended) && canUpdate) {
+      actions.add(
+        _buildActionButton(
+          label: 'Activer',
+          icon: Icons.check_circle_outline_rounded,
+          color: AppColors.success,
+          onTap: provider.isUpdating
+              ? null
+              : () => _executeAction(provider, 'activate', user),
+        ),
+      );
     }
 
     // Désactiver (si actif)
-    if (user.isActive && !user.isBanned) {
-      actions.add(_buildActionButton(
-        label: 'Désactiver',
-        icon: Icons.do_not_disturb_on_outlined,
-        color: AppColors.warning,
-        onTap: provider.isUpdating
-            ? null
-            : () => _executeAction(
-                  provider,
-                  'deactivate',
-                  user,
-                ),
-      ));
+    if (user.isActive && !user.isBanned && canUpdate) {
+      actions.add(
+        _buildActionButton(
+          label: 'Désactiver',
+          icon: Icons.do_not_disturb_on_outlined,
+          color: AppColors.warning,
+          onTap: provider.isUpdating
+              ? null
+              : () => _executeAction(provider, 'deactivate', user),
+        ),
+      );
     }
 
     // Suspendre (si actif et non suspendu)
-    if (user.isActive && !user.isSuspended && !user.isBanned) {
-      actions.add(_buildActionButton(
-        label: 'Suspendre',
-        icon: Icons.pause_circle_outline_rounded,
-        color: AppColors.warning,
-        onTap: provider.isUpdating
-            ? null
-            : () => _executeAction(
-                  provider,
-                  'suspend',
-                  user,
-                ),
-      ));
+    if (user.isActive && !user.isSuspended && !user.isBanned && canSuspend) {
+      actions.add(
+        _buildActionButton(
+          label: 'Suspendre',
+          icon: Icons.pause_circle_outline_rounded,
+          color: AppColors.warning,
+          onTap: provider.isUpdating
+              ? null
+              : () => _executeAction(provider, 'suspend', user),
+        ),
+      );
     }
 
     // Lever la suspension
-    if (user.isSuspended) {
-      actions.add(_buildActionButton(
-        label: 'Lever susp.',
-        icon: Icons.play_circle_outline,
-        color: AppColors.info,
-        onTap: provider.isUpdating
-            ? null
-            : () => _executeAction(
-                  provider,
-                  'unsuspend',
-                  user,
-                ),
-      ));
+    if (user.isSuspended && canUpdate) {
+      actions.add(
+        _buildActionButton(
+          label: 'Lever susp.',
+          icon: Icons.play_circle_outline,
+          color: AppColors.info,
+          onTap: provider.isUpdating
+              ? null
+              : () => _executeAction(provider, 'unsuspend', user),
+        ),
+      );
+    }
+
+    if (user.isBanned && canBan) {
+      actions.add(
+        _buildActionButton(
+          label: 'Lever le ban',
+          icon: Icons.lock_open_outlined,
+          color: AppColors.info,
+          onTap: provider.isUpdating
+              ? null
+              : () => _executeAction(provider, 'unban', user),
+        ),
+      );
     }
 
     // Changer rôle
-    actions.add(_buildActionButton(
-      label: 'Changer rôle',
-      icon: Icons.swap_horiz_rounded,
-      color: AppColors.info,
-      onTap: provider.isUpdating
-          ? null
-          : () => _showRoleDialog(provider, user),
-    ));
+    if (actor?.isAdmin == true) {
+      actions.add(
+        _buildActionButton(
+          label: 'Changer rôle',
+          icon: Icons.swap_horiz_rounded,
+          color: AppColors.info,
+          onTap: provider.isUpdating
+              ? null
+              : () => _showRoleDialog(provider, user),
+        ),
+      );
+    }
 
     // Bannir (si pas déjà banni)
-    if (!user.isBanned) {
-      actions.add(_buildActionButton(
-        label: 'Bannir',
-        icon: Icons.block_rounded,
-        color: AppColors.error,
-        onTap: provider.isUpdating
-            ? null
-            : () => _executeAction(
-                  provider,
-                  'ban',
-                  user,
-                ),
-      ));
+    if (!user.isBanned && canBan) {
+      actions.add(
+        _buildActionButton(
+          label: 'Bannir',
+          icon: Icons.block_rounded,
+          color: AppColors.error,
+          onTap: provider.isUpdating
+              ? null
+              : () => _executeAction(provider, 'ban', user),
+        ),
+      );
     }
 
     return actions;
@@ -972,8 +965,17 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
     String type,
     AdminUser user,
   ) async {
-    final confirmed = await _confirmAction(type, user);
-    if (confirmed != true) return;
+    String? reason;
+    var suspendDays = 7;
+    if (type == 'ban' || type == 'suspend') {
+      final result = await _requestReasonAndDuration(type, user);
+      if (result == null) return;
+      reason = result['reason'] as String;
+      suspendDays = result['duration_days'] as int? ?? 7;
+    } else {
+      final confirmed = await _confirmAction(type, user);
+      if (confirmed != true) return;
+    }
     if (!mounted) return;
 
     bool success = false;
@@ -992,7 +994,11 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
         errorMessage = 'Impossible de désactiver';
         break;
       case 'suspend':
-        success = await provider.suspendUser(user.id);
+        success = await provider.suspendUser(
+          user.id,
+          duration: Duration(days: suspendDays),
+          reason: reason!,
+        );
         successMessage = 'Utilisateur suspendu';
         errorMessage = 'Impossible de suspendre';
         break;
@@ -1001,8 +1007,13 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
         successMessage = 'Suspension levée';
         errorMessage = 'Impossible de lever la suspension';
         break;
+      case 'unban':
+        success = await provider.unbanUser(user.id);
+        successMessage = 'Bannissement levé';
+        errorMessage = 'Impossible de lever le bannissement';
+        break;
       case 'ban':
-        success = await provider.banUser(user.id);
+        success = await provider.banUser(user.id, reason: reason!);
         successMessage = 'Utilisateur banni';
         errorMessage = 'Impossible de bannir';
         break;
@@ -1025,6 +1036,82 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
         ),
       ),
     );
+  }
+
+  Future<Map<String, Object>?> _requestReasonAndDuration(
+    String type,
+    AdminUser user,
+  ) async {
+    final controller = TextEditingController();
+    var days = 7;
+    final result = await showDialog<Map<String, Object>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            type == 'ban'
+                ? 'Bannir ${user.fullName}'
+                : 'Suspendre ${user.fullName}',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (type == 'suspend') ...[
+                const Text('Durée de suspension'),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int>(
+                  initialValue: days,
+                  items: const [1, 7, 30, 90]
+                      .map(
+                        (value) => DropdownMenuItem(
+                          value: value,
+                          child: Text('$value jour${value > 1 ? 's' : ''}'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => days = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: controller,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Motif obligatoire',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final reason = controller.text.trim();
+                if (reason.length < 5) return;
+                Navigator.pop(dialogContext, {
+                  'reason': reason,
+                  'duration_days': days,
+                });
+              },
+              style: type == 'ban'
+                  ? FilledButton.styleFrom(backgroundColor: AppColors.error)
+                  : null,
+              child: Text(type == 'ban' ? 'Bannir' : 'Suspendre'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    return result;
   }
 
   Future<bool?> _confirmAction(String type, AdminUser user) async {
@@ -1057,6 +1144,12 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
         message = '${user.fullName} pourra se reconnecter.';
         dialogType = AdminDialogType.confirm;
         confirmLabel = 'Lever';
+        break;
+      case 'unban':
+        title = 'Lever le bannissement ?';
+        message = '${user.fullName} pourra accéder à nouveau à son compte.';
+        dialogType = AdminDialogType.confirm;
+        confirmLabel = 'Lever le ban';
         break;
       case 'ban':
         title = 'Bannir cet utilisateur ?';
@@ -1176,7 +1269,9 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          success ? 'Rôle changé en ${newRole.displayName}' : 'Impossible de changer le rôle',
+          success
+              ? 'Rôle changé en ${newRole.displayName}'
+              : 'Impossible de changer le rôle',
           style: const TextStyle(fontFamily: 'Poppins', fontSize: 13),
         ),
         backgroundColor: success ? AppColors.success : AppColors.error,
@@ -1238,8 +1333,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen>
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 14,
-                    fontWeight:
-                        isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
                         ? AppColors.primary
                         : AppColors.textPrimary,

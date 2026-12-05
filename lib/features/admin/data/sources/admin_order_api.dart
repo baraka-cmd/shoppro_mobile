@@ -70,6 +70,7 @@ class AdminOrderApi {
     String? status,
     String? paymentStatus,
     int? userId,
+    int? sellerId,
     String? searchQuery,
     DateTime? startDate,
     DateTime? endDate,
@@ -83,9 +84,12 @@ class AdminOrderApi {
           'page': page,
           'per_page': perPage,
           if (status != null && status.isNotEmpty) 'status': status,
-          if (paymentStatus != null && paymentStatus.isNotEmpty) 'payment_status': paymentStatus,
+          if (paymentStatus != null && paymentStatus.isNotEmpty)
+            'payment_status': paymentStatus,
           if (userId != null) 'user_id': userId,
-          if (searchQuery != null && searchQuery.isNotEmpty) 'search': searchQuery,
+          if (sellerId != null) 'seller_id': sellerId,
+          if (searchQuery != null && searchQuery.isNotEmpty)
+            'search': searchQuery,
           if (startDate != null) 'start_date': startDate.toIso8601String(),
           if (endDate != null) 'end_date': endDate.toIso8601String(),
           if (sortBy != null) 'sort_by': sortBy,
@@ -98,10 +102,33 @@ class AdminOrderApi {
     }
   }
 
+  Future<List<Map<String, dynamic>>> getSellersWithOrders() async {
+    try {
+      final response = await _dio.get('/admin/orders/sellers');
+      final data = _parseResponse(response)['data'];
+      if (data is! List) {
+        throw const FormatException('La liste des vendeurs est invalide.');
+      }
+      return data
+          .map((seller) {
+            if (seller is! Map) {
+              throw const FormatException('Un vendeur retourné est invalide.');
+            }
+            return Map<String, dynamic>.from(seller);
+          })
+          .toList(growable: false);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   /// Recherche des commandes.
   ///
   /// Endpoint : GET /admin/orders/search
-  Future<Map<String, dynamic>> searchOrders(String query, {int limit = 20}) async {
+  Future<Map<String, dynamic>> searchOrders(
+    String query, {
+    int limit = 20,
+  }) async {
     try {
       final response = await _dio.get(
         '/admin/orders/search',
@@ -324,10 +351,7 @@ class AdminOrderApi {
     try {
       final response = await _dio.post(
         '/admin/orders/$orderId/ship',
-        data: {
-          'tracking_number': trackingNumber,
-          'carrier': carrier,
-        },
+        data: {'tracking_number': trackingNumber, 'carrier': carrier},
       );
       return _parseResponse(response);
     } on DioException catch (e) {
@@ -350,7 +374,10 @@ class AdminOrderApi {
   /// Annule une commande.
   ///
   /// Endpoint : POST /admin/orders/{id}/cancel
-  Future<Map<String, dynamic>> cancelOrder(int orderId, {String? reason}) async {
+  Future<Map<String, dynamic>> cancelOrder(
+    int orderId, {
+    String? reason,
+  }) async {
     try {
       final response = await _dio.post(
         '/admin/orders/$orderId/cancel',
@@ -377,7 +404,10 @@ class AdminOrderApi {
   /// Retourne une commande.
   ///
   /// Endpoint : POST /admin/orders/{id}/return
-  Future<Map<String, dynamic>> returnOrder(int orderId, {String? reason}) async {
+  Future<Map<String, dynamic>> returnOrder(
+    int orderId, {
+    String? reason,
+  }) async {
     try {
       final response = await _dio.post(
         '/admin/orders/$orderId/return',
@@ -422,7 +452,9 @@ class AdminOrderApi {
   /// Endpoint : POST /admin/orders/{id}/payment/refunded
   Future<Map<String, dynamic>> markPaymentAsRefunded(int orderId) async {
     try {
-      final response = await _dio.post('/admin/orders/$orderId/payment/refunded');
+      final response = await _dio.post(
+        '/admin/orders/$orderId/payment/refunded',
+      );
       return _parseResponse(response);
     } on DioException catch (e) {
       throw _handleError(e);

@@ -23,10 +23,7 @@ class SecureStorage {
   // ============================================
 
   /// Sauvegarder une valeur simple
-  Future<void> write({
-    required String key,
-    required String value,
-  }) async {
+  Future<void> write({required String key, required String value}) async {
     await _storage.write(key: key, value: value);
   }
 
@@ -39,18 +36,12 @@ class SecureStorage {
   }
 
   /// Sauvegarder un booléen
-  Future<void> writeBool({
-    required String key,
-    required bool value,
-  }) async {
+  Future<void> writeBool({required String key, required bool value}) async {
     await _storage.write(key: key, value: value.toString());
   }
 
   /// Sauvegarder un entier
-  Future<void> writeInt({
-    required String key,
-    required int value,
-  }) async {
+  Future<void> writeInt({required String key, required int value}) async {
     await _storage.write(key: key, value: value.toString());
   }
 
@@ -260,8 +251,7 @@ class SecureStorage {
   Future<void> debugPrintAll() async {
     final allValues = await _storage.readAll();
     allValues.forEach((key, value) {
-      final maskedValue = value.length > 20 ? '${value.substring(0, 20)}...' : value;
-      debugPrint('$key: $maskedValue');
+      debugPrint('$key: ${value.isEmpty ? '(vide)' : '(masqué)'}');
     });
   }
 }

@@ -17,10 +17,12 @@
 
 // Flutter
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 // Core
 import '../../../../core/constants/app_colors.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 // ============================================
 // MODÈLE D'ÉLÉMENT DE MENU
@@ -112,6 +114,16 @@ class AdminDrawer extends StatelessWidget {
       'title': 'Catalogue',
       'items': [
         AdminDrawerItem(
+          label: 'Rapport des ventes',
+          icon: Icons.analytics_outlined,
+          route: AppRoutes.adminSalesReport,
+        ),
+        AdminDrawerItem(
+          label: 'Rapports marketplace',
+          icon: Icons.query_stats_outlined,
+          route: AppRoutes.adminMarketplaceReports,
+        ),
+        AdminDrawerItem(
           label: 'Produits',
           icon: Icons.inventory_2_outlined,
           route: AppRoutes.adminProducts,
@@ -137,6 +149,16 @@ class AdminDrawer extends StatelessWidget {
       'title': 'Gestion',
       'items': [
         AdminDrawerItem(
+          label: 'Vendeurs et boutiques',
+          icon: Icons.store_mall_directory_outlined,
+          route: AppRoutes.adminSellers,
+        ),
+        AdminDrawerItem(
+          label: 'Vérifications KYC',
+          icon: Icons.verified_user_outlined,
+          route: AppRoutes.adminKyc,
+        ),
+        AdminDrawerItem(
           label: 'Commandes',
           icon: Icons.receipt_long_outlined,
           route: AppRoutes.adminOrders,
@@ -157,6 +179,11 @@ class AdminDrawer extends StatelessWidget {
       'title': 'Contenu',
       'items': [
         AdminDrawerItem(
+          label: 'FAQ & assistance',
+          icon: Icons.help_outline,
+          route: AppRoutes.adminFaq,
+        ),
+        AdminDrawerItem(
           label: 'Avis clients',
           icon: Icons.star_outline,
           route: AppRoutes.adminReviews,
@@ -172,6 +199,11 @@ class AdminDrawer extends StatelessWidget {
       'title': 'Système',
       'items': [
         AdminDrawerItem(
+          label: 'Droits du personnel',
+          icon: Icons.admin_panel_settings_outlined,
+          route: AppRoutes.adminAccess,
+        ),
+        AdminDrawerItem(
           label: 'Paramètres',
           icon: Icons.settings_outlined,
           route: AppRoutes.adminSettings,
@@ -180,6 +212,21 @@ class AdminDrawer extends StatelessWidget {
           label: 'Notifications',
           icon: Icons.notifications_outlined,
           route: AppRoutes.adminNotifications,
+        ),
+        AdminDrawerItem(
+          label: 'Campagnes de notifications',
+          icon: Icons.campaign_outlined,
+          route: AppRoutes.adminNotificationCampaigns,
+        ),
+        AdminDrawerItem(
+          label: 'Centre d’audit',
+          icon: Icons.history,
+          route: AppRoutes.adminAudit,
+        ),
+        AdminDrawerItem(
+          label: 'Documents légaux',
+          icon: Icons.gavel_outlined,
+          route: AppRoutes.adminLegal,
         ),
       ],
     },
@@ -213,7 +260,7 @@ class AdminDrawer extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              children: _sections.map((section) {
+              children: _visibleSections(context).map((section) {
                 return _buildSection(section);
               }).toList(),
             ),
@@ -222,10 +269,7 @@ class AdminDrawer extends StatelessWidget {
           // ============================================
           // SÉPARATEUR
           // ============================================
-          Container(
-            height: 1,
-            color: AppColors.borderColor,
-          ),
+          Container(height: 1, color: AppColors.borderColor),
 
           // ============================================
           // DÉCONNEXION
@@ -236,6 +280,47 @@ class AdminDrawer extends StatelessWidget {
     );
   }
 
+  List<Map<String, dynamic>> _visibleSections(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    if (user == null || user.isAdmin) return _sections;
+
+    final routePermissions = {
+      AppRoutes.adminSellers: 'admin.sellers.view',
+      AppRoutes.adminKyc: 'admin.kyc.view',
+      AppRoutes.adminUsers: 'admin.users.view',
+      AppRoutes.adminStats: 'admin.reports.view',
+      AppRoutes.adminSalesReport: 'admin.reports.financial',
+      AppRoutes.adminMarketplaceReports: 'admin.reports.financial',
+      AppRoutes.adminFaq: 'admin.faq.manage',
+      AppRoutes.adminAudit: 'admin.audit.view',
+      AppRoutes.adminLegal: 'admin.legal.manage',
+      AppRoutes.adminSettings: 'admin.settings.view',
+      AppRoutes.adminNotifications: 'admin.notifications.manage',
+      AppRoutes.adminNotificationCampaigns: 'admin.notifications.manage',
+    };
+    return _sections
+        .map((section) {
+          final items = (section['items'] as List<AdminDrawerItem>).where((
+            item,
+          ) {
+            if (item.route == AppRoutes.adminMarketplaceReports) {
+              return user.permissions.contains('admin.reports.financial') ||
+                  user.permissions.contains('admin.reports.view');
+            }
+            if (item.route == AppRoutes.adminLegal) {
+              return user.permissions.contains('admin.legal.manage') ||
+                  user.permissions.contains('admin.legal.approve') ||
+                  user.permissions.contains('admin.legal.publish');
+            }
+            final permission = routePermissions[item.route];
+            return permission != null && user.permissions.contains(permission);
+          }).toList();
+          return {'title': section['title'], 'items': items};
+        })
+        .where((section) => (section['items'] as List).isNotEmpty)
+        .toList();
+  }
+
   // ============================================
   // EN-TÊTE PROFIL
   // ============================================
@@ -243,9 +328,7 @@ class AdminDrawer extends StatelessWidget {
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 30, 20, 20),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-      ),
+      decoration: BoxDecoration(gradient: AppColors.primaryGradient),
       child: Row(
         children: [
           // Avatar
@@ -383,9 +466,7 @@ class AdminDrawer extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-            ),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
             child: Row(
               children: [
                 // Icône
@@ -403,7 +484,9 @@ class AdminDrawer extends StatelessWidget {
                       fontFamily: 'Poppins',
                       fontSize: 13,
                       fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                      color: isActive ? AppColors.primary : AppColors.textSecondary,
+                      color: isActive
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -442,11 +525,7 @@ class AdminDrawer extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: const [
-                Icon(
-                  Icons.logout,
-                  size: 20,
-                  color: AppColors.error,
-                ),
+                Icon(Icons.logout, size: 20, color: AppColors.error),
                 SizedBox(width: 12),
                 Text(
                   'Déconnexion',

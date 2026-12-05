@@ -23,6 +23,7 @@ class ApiConstants {
   // 🔐 AUTHENTIFICATION
   // ============================================
   static const String register = '/auth/register';
+  static const String registerSeller = '/auth/register/seller';
   static const String login = '/auth/login';
   static const String logout = '/auth/logout';
   static const String logoutAll = '/auth/logout-all';

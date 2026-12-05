@@ -15,6 +15,10 @@ abstract class AuthRepository {
     String? phone,
   });
 
+  Future<User> registerSeller({
+    required Map<String, dynamic> sellerData,
+  });
+
   // Connexion d'un utilisateur
   Future<User> login({
     required String email,

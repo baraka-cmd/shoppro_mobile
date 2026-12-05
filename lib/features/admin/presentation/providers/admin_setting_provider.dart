@@ -196,6 +196,9 @@ class AdminSettingProvider extends ChangeNotifier {
     }
   }
 
+  Future<List<Map<String, dynamic>>> getSettingHistory(String key) =>
+      _repository.getSettingHistory(key);
+
   /// Récupère la valeur d'un paramètre en String.
   Future<String> getValue(String key, {String defaultValue = ''}) async {
     return _repository.getSettingValue(key, defaultValue: defaultValue);
@@ -237,12 +240,20 @@ class AdminSettingProvider extends ChangeNotifier {
   }
 
   /// Met à jour la valeur d'un paramètre par clé.
-  Future<bool> updateValue(String key, String value) async {
+  Future<bool> updateValue(
+    String key,
+    String value, {
+    DateTime? effectiveAt,
+  }) async {
     _hasUnsavedChanges = true;
     notifyListeners();
 
     try {
-      final success = await _repository.updateSettingValue(key, value);
+      final success = await _repository.updateSettingValue(
+        key,
+        value,
+        effectiveAt: effectiveAt,
+      );
       if (success) {
         _hasUnsavedChanges = false;
         await refreshSettings();

@@ -16,9 +16,6 @@
 // IMPORTS
 // ============================================
 
-// Flutter
-import 'package:flutter/material.dart';
-
 // Entities (même feature admin)
 import '../../domain/entities/sales_report.dart';
 import 'dart:convert';
@@ -40,6 +37,7 @@ class SalesReportModel extends SalesReport {
     required super.startDate,
     required super.endDate,
     required super.generatedAt,
+    super.currency,
     required super.totalRevenue,
     required super.netRevenue,
     required super.taxRevenue,
@@ -92,6 +90,7 @@ class SalesReportModel extends SalesReport {
       startDate: entity.startDate,
       endDate: entity.endDate,
       generatedAt: entity.generatedAt,
+      currency: entity.currency,
       totalRevenue: entity.totalRevenue,
       netRevenue: entity.netRevenue,
       taxRevenue: entity.taxRevenue,
@@ -145,9 +144,16 @@ class SalesReportModel extends SalesReport {
     return SalesReportModel(
       // Informations de base
       period: SalesReportPeriod.fromCode(json['period'] as String?),
-      startDate: DateTime.tryParse(json['start_date'] as String? ?? '') ?? DateTime.now(),
-      endDate: DateTime.tryParse(json['end_date'] as String? ?? '') ?? DateTime.now(),
-      generatedAt: DateTime.tryParse(json['generated_at'] as String? ?? '') ?? DateTime.now(),
+      startDate:
+          DateTime.tryParse(json['start_date'] as String? ?? '') ??
+          DateTime.now(),
+      endDate:
+          DateTime.tryParse(json['end_date'] as String? ?? '') ??
+          DateTime.now(),
+      generatedAt:
+          DateTime.tryParse(json['generated_at'] as String? ?? '') ??
+          DateTime.now(),
+      currency: json['currency'] as String? ?? 'FCFA',
 
       // Revenus
       totalRevenue: (json['total_revenue'] as num?)?.toDouble() ?? 0,
@@ -183,11 +189,14 @@ class SalesReportModel extends SalesReport {
       topProductQuantity: (json['top_product_quantity'] as num?)?.toInt() ?? 0,
 
       // Comparaison
-      comparisonType: SalesComparisonType.fromCode(json['comparison_type'] as String?),
+      comparisonType: SalesComparisonType.fromCode(
+        json['comparison_type'] as String?,
+      ),
       revenueChange: (json['revenue_change'] as num?)?.toDouble() ?? 0,
       ordersChange: (json['orders_change'] as num?)?.toDouble() ?? 0,
       customersChange: (json['customers_change'] as num?)?.toDouble() ?? 0,
-      averageOrderChange: (json['average_order_change'] as num?)?.toDouble() ?? 0,
+      averageOrderChange:
+          (json['average_order_change'] as num?)?.toDouble() ?? 0,
 
       // Données de graphiques
       revenueByDay: _parseListOfMaps(json['revenue_by_day']),
@@ -216,6 +225,7 @@ class SalesReportModel extends SalesReport {
       'start_date': startDate.toIso8601String(),
       'end_date': endDate.toIso8601String(),
       'generated_at': generatedAt.toIso8601String(),
+      'currency': currency,
       'total_revenue': totalRevenue,
       'net_revenue': netRevenue,
       'tax_revenue': taxRevenue,
@@ -269,6 +279,7 @@ class SalesReportModel extends SalesReport {
       startDate: startDate,
       endDate: endDate,
       generatedAt: generatedAt,
+      currency: currency,
       totalRevenue: totalRevenue,
       netRevenue: netRevenue,
       taxRevenue: taxRevenue,
@@ -342,11 +353,13 @@ class SalesReportModel extends SalesReport {
     final buffer = StringBuffer();
 
     // En-têtes
-    buffer.writeln('Période,Revenu total,Revenu net,Commandes,Clients,Panier moyen');
+    buffer.writeln(
+      'Période,Devise,Revenu total,Revenu net,Commandes,Clients,Panier moyen',
+    );
 
     // Données
     buffer.writeln(
-      '$periodName,$totalRevenue,$netRevenue,$totalOrders,$totalCustomers,$averageOrderValue',
+      '$periodName,$currency,$totalRevenue,$netRevenue,$totalOrders,$totalCustomers,$averageOrderValue',
     );
 
     buffer.writeln();
@@ -361,7 +374,7 @@ class SalesReportModel extends SalesReport {
     buffer.writeln('Articles vendus,$totalItemsSold');
     buffer.writeln('Nouveaux clients,$newCustomers');
     buffer.writeln('Taux de rétention,$retentionRate%');
-    buffer.writeln('Taux de conversion,$conversionRate%');
+    buffer.writeln('Taux de conversion,Non mesuré');
 
     return buffer.toString();
   }
@@ -384,6 +397,7 @@ class SalesReportModel extends SalesReport {
     DateTime? startDate,
     DateTime? endDate,
     DateTime? generatedAt,
+    String? currency,
     double? totalRevenue,
     double? netRevenue,
     double? taxRevenue,
@@ -429,6 +443,7 @@ class SalesReportModel extends SalesReport {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       generatedAt: generatedAt ?? this.generatedAt,
+      currency: currency ?? this.currency,
       totalRevenue: totalRevenue ?? this.totalRevenue,
       netRevenue: netRevenue ?? this.netRevenue,
       taxRevenue: taxRevenue ?? this.taxRevenue,
@@ -465,7 +480,8 @@ class SalesReportModel extends SalesReport {
       ordersByHour: ordersByHour ?? this.ordersByHour,
       ordersByDayOfWeek: ordersByDayOfWeek ?? this.ordersByDayOfWeek,
       topProducts: topProducts ?? this.topProducts,
-      topProductsByQuantity: topProductsByQuantity ?? this.topProductsByQuantity,
+      topProductsByQuantity:
+          topProductsByQuantity ?? this.topProductsByQuantity,
       topCategories: topCategories ?? this.topCategories,
       topBrands: topBrands ?? this.topBrands,
     );

@@ -72,7 +72,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isSuspended => false; // Par défaut non suspendu
 
   /// Peut accéder aux routes admin ?
-  bool canAccessAdmin() => isAdmin;
+  bool canAccessAdmin() => isAdmin || (_user?.isAdminStaff ?? false);
 
   /// Peut accéder aux routes vendeur ?
   bool canAccessSeller() => (isSeller || isAdmin);
@@ -86,7 +86,8 @@ class AuthProvider extends ChangeNotifier {
 
   /// Nom lisible du rôle principal pour l'affichage.
   String get roleName {
-    if (isAdmin) return 'Administrateur';
+    if (_user?.isAdmin ?? false) return 'Administrateur';
+    if (_user?.isAdminStaff ?? false) return 'Personnel administratif';
     if (isSeller) return 'Vendeur';
     if (isDeliveryDriver) return 'Livreur';
     if (isClient) return 'Client';
@@ -126,6 +127,19 @@ class AuthProvider extends ChangeNotifier {
     }
 
     // 3. Redirection selon le rôle
+    if (_user?.isAdminStaff == true) {
+      if (_user!.permissions.contains('admin.sellers.view')) {
+        return AppRoutes.adminSellers;
+      }
+      if (_user!.permissions.contains('admin.kyc.view')) {
+        return AppRoutes.adminKyc;
+      }
+      if (_user!.permissions.contains('admin.users.view')) {
+        return AppRoutes.adminUsers;
+      }
+      return AppRoutes.home;
+    }
+
     if (isAdmin) {
       debugPrint('🟣 AuthProvider: Admin → /admin/dashboard');
       return AppRoutes.adminDashboard;
@@ -234,6 +248,34 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> registerSeller({
+    required Map<String, dynamic> sellerData,
+  }) async {
+    _setLoading(true);
+    _clearError();
+    debugPrint('🔄 AuthProvider: Inscription vendeur...');
+
+    try {
+      final user = await _authRepository.registerSeller(
+        sellerData: sellerData,
+      );
+
+      _user = user;
+      _status = AuthStatus.authenticated;
+      _setLoading(false);
+      notifyListeners();
+      debugPrint('✅ AuthProvider: Inscription vendeur réussie - ${user.name}');
+      return true;
+    } catch (e) {
+      _setError(e.toString());
+      _status = AuthStatus.error;
+      _setLoading(false);
+      notifyListeners();
+      debugPrint('❌ AuthProvider: Erreur inscription vendeur: $e');
+      return false;
+    }
+  }
+
   // ============================================
   // CONNEXION
   // ============================================
@@ -333,6 +375,8 @@ class AuthProvider extends ChangeNotifier {
         newPassword: newPassword,
         newPasswordConfirmation: newPasswordConfirmation,
       );
+      _user = null;
+      _status = AuthStatus.unauthenticated;
       _setLoading(false);
       notifyListeners();
       debugPrint('✅ AuthProvider: Mot de passe changé');

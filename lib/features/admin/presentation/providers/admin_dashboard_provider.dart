@@ -32,12 +32,33 @@ import '../../data/repositories/admin_dashboard_repository_impl.dart';
 // ============================================
 
 /// États possibles du provider dashboard
-enum DashboardStatus {
-  initial,
-  loading,
-  loaded,
-  refreshing,
-  error,
+enum DashboardStatus { initial, loading, loaded, refreshing, error }
+
+enum AdminDashboardPeriod {
+  today("Aujourd'hui"),
+  last7Days('7 jours'),
+  last30Days('30 jours'),
+  thisMonth('Ce mois'),
+  thisYear('Cette année');
+
+  const AdminDashboardPeriod(this.label);
+
+  final String label;
+
+  DateTimeRange toDateRange(DateTime now) {
+    final end = now;
+    final today = DateTime(now.year, now.month, now.day);
+    final start = switch (this) {
+      AdminDashboardPeriod.today => today,
+      AdminDashboardPeriod.last7Days => today.subtract(const Duration(days: 6)),
+      AdminDashboardPeriod.last30Days => today.subtract(
+        const Duration(days: 29),
+      ),
+      AdminDashboardPeriod.thisMonth => DateTime(now.year, now.month, 1),
+      AdminDashboardPeriod.thisYear => DateTime(now.year, 1, 1),
+    };
+    return DateTimeRange(start: start, end: end);
+  }
 }
 
 // ============================================
@@ -66,13 +87,16 @@ class AdminDashboardProvider extends ChangeNotifier {
   DashboardStats? _stats;
   String? _errorMessage;
   bool _isLoadingMore = false;
+  AdminDashboardPeriod _selectedPeriod = AdminDashboardPeriod.last30Days;
+  DateTime? _lastUpdated;
+  int _requestVersion = 0;
 
   // ============================================
   // CONSTRUCTEUR
   // ============================================
 
   AdminDashboardProvider({AdminDashboardRepository? repository})
-      : _repository = repository ?? AdminDashboardRepositoryImpl();
+    : _repository = repository ?? AdminDashboardRepositoryImpl();
 
   // ============================================
   // GETTERS
@@ -81,6 +105,8 @@ class AdminDashboardProvider extends ChangeNotifier {
   DashboardStatus get status => _status;
   DashboardStats? get stats => _stats;
   String? get errorMessage => _errorMessage;
+  AdminDashboardPeriod get selectedPeriod => _selectedPeriod;
+  DateTime? get lastUpdated => _lastUpdated;
   bool get isLoading => _status == DashboardStatus.loading;
   bool get isLoaded => _status == DashboardStatus.loaded;
   bool get isRefreshing => _status == DashboardStatus.refreshing;
@@ -109,10 +135,12 @@ class AdminDashboardProvider extends ChangeNotifier {
   int get totalProducts => _stats?.totalProducts ?? 0;
 
   /// Panier moyen formaté
-  String get averageOrderValueFormatted => _stats?.averageOrderValueFormatted ?? '0 FCFA';
+  String get averageOrderValueFormatted =>
+      _stats?.averageOrderValueFormatted ?? '0 FCFA';
 
   /// Taux de conversion formaté
-  String get conversionRateFormatted => _stats?.conversionRateFormatted ?? '0%';
+  String get conversionRateFormatted =>
+      _stats?.conversionRateFormatted ?? 'Non mesuré';
 
   // ============================================
   // ACTIONS PRINCIPALES
@@ -129,13 +157,17 @@ class AdminDashboardProvider extends ChangeNotifier {
 
     _status = DashboardStatus.loading;
     _errorMessage = null;
+    final requestVersion = ++_requestVersion;
     notifyListeners();
 
     try {
-      final stats = await _repository.getDashboardStats();
+      final stats = await _loadStatsForSelectedPeriod();
+      if (requestVersion != _requestVersion) return;
       _stats = stats;
+      _lastUpdated = DateTime.now();
       _status = DashboardStatus.loaded;
     } catch (e) {
+      if (requestVersion != _requestVersion) return;
       _errorMessage = e.toString();
       _status = DashboardStatus.error;
       debugPrint('Erreur loadDashboard: $e');
@@ -149,19 +181,59 @@ class AdminDashboardProvider extends ChangeNotifier {
     if (_status == DashboardStatus.refreshing) return;
 
     _status = DashboardStatus.refreshing;
+    final requestVersion = ++_requestVersion;
     notifyListeners();
 
     try {
-      final stats = await _repository.getDashboardStats();
+      final stats = await _loadStatsForSelectedPeriod();
+      if (requestVersion != _requestVersion) return;
       _stats = stats;
+      _lastUpdated = DateTime.now();
       _status = DashboardStatus.loaded;
     } catch (e) {
+      if (requestVersion != _requestVersion) return;
       _errorMessage = e.toString();
       _status = DashboardStatus.error;
       debugPrint('Erreur refreshDashboard: $e');
     }
 
     notifyListeners();
+  }
+
+  Future<void> changePeriod(AdminDashboardPeriod period) async {
+    if (period == _selectedPeriod) return;
+    final previousPeriod = _selectedPeriod;
+    _selectedPeriod = period;
+    _status = _stats == null
+        ? DashboardStatus.loading
+        : DashboardStatus.refreshing;
+    _errorMessage = null;
+    final requestVersion = ++_requestVersion;
+    notifyListeners();
+
+    try {
+      final stats = await _loadStatsForSelectedPeriod();
+      if (requestVersion != _requestVersion) return;
+      _stats = stats;
+      _lastUpdated = DateTime.now();
+      _status = DashboardStatus.loaded;
+    } catch (e) {
+      if (requestVersion != _requestVersion) return;
+      _selectedPeriod = previousPeriod;
+      _errorMessage = e.toString();
+      _status = DashboardStatus.error;
+      debugPrint('Erreur changeDashboardPeriod: $e');
+    }
+
+    notifyListeners();
+  }
+
+  Future<DashboardStats> _loadStatsForSelectedPeriod() {
+    final range = _selectedPeriod.toDateRange(DateTime.now());
+    return _repository.getStatsByPeriod(
+      startDate: range.start,
+      endDate: range.end,
+    );
   }
 
   /// Recharge depuis le cache si disponible.
@@ -218,7 +290,8 @@ class AdminDashboardProvider extends ChangeNotifier {
   // ============================================
 
   /// Produits en stock faible
-  List<Map<String, dynamic>> get lowStockProducts => _stats?.lowStockProducts ?? [];
+  List<Map<String, dynamic>> get lowStockProducts =>
+      _stats?.lowStockProducts ?? [];
 
   /// Nombre de produits en stock faible
   int get lowStockCount => _stats?.lowStockCount ?? 0;
@@ -260,10 +333,13 @@ class AdminDashboardProvider extends ChangeNotifier {
 
   /// Réinitialise le provider à l'état initial.
   void reset() {
+    _requestVersion++;
     _status = DashboardStatus.initial;
     _stats = null;
     _errorMessage = null;
     _isLoadingMore = false;
+    _selectedPeriod = AdminDashboardPeriod.last30Days;
+    _lastUpdated = null;
     notifyListeners();
   }
 

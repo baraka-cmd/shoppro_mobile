@@ -139,8 +139,12 @@ class AdminUserModel extends AdminUser {
       emailVerifiedAt: json['email_verified_at'] != null
           ? DateTime.tryParse(json['email_verified_at'] as String)
           : null,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+      updatedAt:
+          DateTime.tryParse(json['updated_at'] as String? ?? '') ??
+          DateTime.now(),
 
       // Profil
       firstName: profile['first_name'] as String?,
@@ -161,13 +165,22 @@ class AdminUserModel extends AdminUser {
       permissions: permissions,
 
       // Statut
-      status: AdminUserStatus.fromCode(json['status'] as String?),
+      status: AdminUserStatus.fromCode(
+        (json['account_status'] ?? json['status']) as String?,
+      ),
       isActive: json['is_active'] as bool? ?? true,
-      isVerified: json['is_verified'] as bool? ?? (json['email_verified_at'] != null),
+      isVerified:
+          json['is_verified'] as bool? ?? (json['email_verified_at'] != null),
 
       // Statistiques
-      totalOrders: (stats['total_orders'] as num?)?.toInt() ?? (json['total_orders'] as num?)?.toInt() ?? 0,
-      totalSpent: (stats['total_spent'] as num?)?.toDouble() ?? (json['total_spent'] as num?)?.toDouble() ?? 0,
+      totalOrders:
+          (stats['total_orders'] as num?)?.toInt() ??
+          (json['total_orders'] as num?)?.toInt() ??
+          0,
+      totalSpent:
+          (stats['total_spent'] as num?)?.toDouble() ??
+          (json['total_spent'] as num?)?.toDouble() ??
+          0,
       favoritesCount: (json['favorites_count'] as num?)?.toInt() ?? 0,
       reviewsCount: (json['reviews_count'] as num?)?.toInt() ?? 0,
 

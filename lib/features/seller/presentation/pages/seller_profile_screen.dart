@@ -217,7 +217,8 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                         ? Image.network(
                             profile.bannerUrl!,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _buildBannerPlaceholder(),
+                            errorBuilder: (_, __, ___) =>
+                                _buildBannerPlaceholder(),
                           )
                         : _buildBannerPlaceholder(),
                   ),
@@ -269,10 +270,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.background,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.background,
-                      width: 4,
-                    ),
+                    border: Border.all(color: AppColors.background, width: 4),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.1),
@@ -286,7 +284,8 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                         ? Image.network(
                             profile.logoUrl!,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _buildAvatarFallback(profile),
+                            errorBuilder: (_, __, ___) =>
+                                _buildAvatarFallback(profile),
                           )
                         : _buildAvatarFallback(profile),
                   ),
@@ -302,10 +301,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.warning,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.background,
-                        width: 2,
-                      ),
+                      border: Border.all(color: AppColors.background, width: 2),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.15),
@@ -429,10 +425,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         onTap: isLoading ? null : onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 6,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -480,8 +473,8 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
             profile.isKycVerified
                 ? Icons.verified_user_rounded
                 : profile.isKycPending
-                    ? Icons.hourglass_empty_rounded
-                    : Icons.gpp_bad_rounded,
+                ? Icons.hourglass_empty_rounded
+                : Icons.gpp_bad_rounded,
             size: 12,
             color: color,
           ),
@@ -506,7 +499,16 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
 
   Widget _buildKycAlert(SellerProfile profile, SellerProfileProvider provider) {
     final isRejected = profile.isKycRejected;
-    final color = isRejected ? AppColors.error : AppColors.warning;
+    final requiresCorrection =
+        profile.kycSubmissionStatus == 'correction_requested';
+    final isUnderReview = [
+      'submitted',
+      'under_review',
+    ].contains(profile.kycSubmissionStatus);
+    final canSubmit = !isUnderReview;
+    final color = isRejected || requiresCorrection
+        ? AppColors.error
+        : AppColors.warning;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -514,10 +516,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: color.withValues(alpha: 0.25),
-          width: 1,
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -525,7 +524,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
           Row(
             children: [
               Icon(
-                isRejected
+                isRejected || requiresCorrection
                     ? Icons.gpp_bad_outlined
                     : Icons.hourglass_empty_rounded,
                 size: 20,
@@ -536,12 +535,18 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
                 child: Text(
                   isRejected
                       ? 'Votre KYC a été refusé'
-                      : 'Votre KYC est en cours de vérification',
+                      : requiresCorrection
+                      ? 'Une correction est nécessaire'
+                      : isUnderReview
+                      ? 'Votre KYC est en cours de vérification'
+                      : 'Votre vérification reste à compléter',
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isRejected ? AppColors.errorDark : AppColors.warningDark,
+                    color: isRejected || requiresCorrection
+                        ? AppColors.errorDark
+                        : AppColors.warningDark,
                   ),
                 ),
               ),
@@ -551,8 +556,13 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
           Text(
             isRejected
                 ? profile.kycRejectionReason ??
-                    'Veuillez soumettre à nouveau vos documents.'
-                : 'Nous vérifions vos documents sous 24-48h.',
+                      'Veuillez soumettre à nouveau vos documents.'
+                : requiresCorrection
+                ? profile.kycFeedback ??
+                      'Veuillez corriger les informations et soumettre à nouveau votre dossier.'
+                : isUnderReview
+                ? 'Nous vérifions vos documents. Vous recevrez une notification après examen.'
+                : 'Soumettez votre pièce d’identité pour commencer la vérification. Vous pourrez le faire maintenant ou plus tard.',
             style: const TextStyle(
               fontFamily: 'Poppins',
               fontSize: 11.5,
@@ -561,31 +571,35 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _showKycSheet(provider),
-              icon: const Icon(Icons.upload_file_rounded, size: 16),
-              label: Text(
-                isRejected ? 'Resoumettre le KYC' : 'Compléter le KYC',
-                style: const TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+          if (canSubmit) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _showKycSheet(provider),
+                icon: const Icon(Icons.upload_file_rounded, size: 16),
+                label: Text(
+                  isRejected || requiresCorrection
+                      ? 'Corriger mon dossier'
+                      : 'Soumettre mon KYC',
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: color,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  elevation: 0,
                 ),
-                elevation: 0,
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -689,6 +703,18 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
       icon: Icons.info_outline_rounded,
       title: 'Informations',
       children: [
+        if (profile.shopCategoryLabel.isNotEmpty)
+          _buildInfoRow(
+            icon: Icons.category_outlined,
+            label: 'Catégorie',
+            value: profile.shopCategoryLabel,
+          ),
+        if (profile.sellerTypeLabel.isNotEmpty)
+          _buildInfoRow(
+            icon: Icons.storefront_outlined,
+            label: 'Type de vendeur',
+            value: profile.sellerTypeLabel,
+          ),
         if (profile.hasDescription)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -730,7 +756,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         if (!profile.hasDescription &&
             !profile.hasPhone &&
             !profile.hasEmail &&
-            !profile.hasLocation)
+            !profile.hasLocation &&
+            profile.shopCategoryLabel.isEmpty &&
+            profile.sellerTypeLabel.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Center(
@@ -1296,10 +1324,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.login,
-                  (route) => false,
-                );
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
               },
               icon: const Icon(Icons.login_rounded, size: 18),
               label: const Text(
@@ -1372,10 +1399,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Poppins'),
-        ),
+        content: Text(message, style: const TextStyle(fontFamily: 'Poppins')),
         backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
@@ -1388,10 +1412,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Poppins'),
-        ),
+        content: Text(message, style: const TextStyle(fontFamily: 'Poppins')),
         backgroundColor: AppColors.error,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
@@ -1427,15 +1448,18 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   void initState() {
     super.initState();
     _shopNameController = TextEditingController(text: widget.profile.shopName);
-    _descriptionController =
-        TextEditingController(text: widget.profile.description ?? '');
+    _descriptionController = TextEditingController(
+      text: widget.profile.description ?? '',
+    );
     _phoneController = TextEditingController(text: widget.profile.phone ?? '');
     _emailController = TextEditingController(text: widget.profile.email ?? '');
-    _addressController =
-        TextEditingController(text: widget.profile.address ?? '');
+    _addressController = TextEditingController(
+      text: widget.profile.address ?? '',
+    );
     _cityController = TextEditingController(text: widget.profile.city ?? '');
-    _countryController =
-        TextEditingController(text: widget.profile.country ?? '');
+    _countryController = TextEditingController(
+      text: widget.profile.country ?? '',
+    );
   }
 
   @override
@@ -1798,17 +1822,19 @@ class _KycSheetState extends State<_KycSheet> {
                     ),
                   ),
                   items: _idTypes
-                      .map((t) => DropdownMenuItem<String>(
-                            value: t['value'],
-                            child: Text(
-                              t['label']!,
-                              style: const TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
+                      .map(
+                        (t) => DropdownMenuItem<String>(
+                          value: t['value'],
+                          child: Text(
+                            t['label']!,
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
                             ),
-                          ))
+                          ),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _idType = v),
                   validator: (v) => v == null ? 'Requis' : null,
@@ -1893,10 +1919,7 @@ class _KycSheetState extends State<_KycSheet> {
                     ),
                     contentPadding: const EdgeInsets.all(14),
                   ),
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(fontFamily: 'Poppins', fontSize: 13),
                 ),
                 const SizedBox(height: 20),
 
@@ -1954,9 +1977,7 @@ class _KycSheetState extends State<_KycSheet> {
     final hasFile = filePath != null && filePath.isNotEmpty;
 
     return Material(
-      color: hasFile
-          ? AppColors.successLight
-          : AppColors.surfaceAlt,
+      color: hasFile ? AppColors.successLight : AppColors.surfaceAlt,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -1987,7 +2008,9 @@ class _KycSheetState extends State<_KycSheet> {
                     fontFamily: 'Poppins',
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: hasFile ? AppColors.successDark : AppColors.textSecondary,
+                    color: hasFile
+                        ? AppColors.successDark
+                        : AppColors.textSecondary,
                   ),
                 ),
               ),
@@ -2004,7 +2027,9 @@ class _KycSheetState extends State<_KycSheet> {
                 )
               else
                 Icon(
-                  isRequired ? Icons.add_photo_alternate_rounded : Icons.add_rounded,
+                  isRequired
+                      ? Icons.add_photo_alternate_rounded
+                      : Icons.add_rounded,
                   size: 20,
                   color: AppColors.warning,
                 ),

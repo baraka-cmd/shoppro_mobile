@@ -70,6 +70,8 @@ abstract class AdminSettingRepository {
   /// Retourne un [AdminSetting] ou null si introuvable.
   Future<AdminSetting?> getSettingByKey(String key);
 
+  Future<List<Map<String, dynamic>>> getSettingHistory(String key);
+
   /// Récupère la valeur d'un paramètre en String.
   ///
   /// Paramètres :
@@ -188,7 +190,11 @@ abstract class AdminSettingRepository {
   /// - [value] : Nouvelle valeur
   ///
   /// Retourne true si la mise à jour a réussi.
-  Future<bool> updateSettingValue(String key, String value);
+  Future<bool> updateSettingValue(
+    String key,
+    String value, {
+    DateTime? effectiveAt,
+  });
 
   /// Met à jour plusieurs paramètres en même temps.
   ///

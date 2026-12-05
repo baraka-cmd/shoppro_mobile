@@ -73,6 +73,9 @@ class SalesReport {
   /// Date de génération du rapport
   final DateTime generatedAt;
 
+  /// Devise utilisée pour toutes les valeurs monétaires du rapport
+  final String currency;
+
   // ============================================
   // REVENUS
   // ============================================
@@ -236,6 +239,7 @@ class SalesReport {
     required this.startDate,
     required this.endDate,
     required this.generatedAt,
+    this.currency = 'FCFA',
     required this.totalRevenue,
     required this.netRevenue,
     required this.taxRevenue,
@@ -371,12 +375,6 @@ class SalesReport {
     return (deliveredOrders / totalOrders) * 100;
   }
 
-  /// Taux de conversion (commandes / clients actifs)
-  double get conversionRate {
-    if (activeCustomers == 0) return 0;
-    return (totalOrders / activeCustomers) * 100;
-  }
-
   /// Nombre moyen d'articles par commande
   double get averageItemsPerOrder {
     if (totalOrders == 0) return 0;
@@ -390,9 +388,7 @@ class SalesReport {
 
   /// Vrai si le rapport est vide
   bool get isEmpty =>
-      totalRevenue == 0 &&
-      totalOrders == 0 &&
-      totalCustomers == 0;
+      totalRevenue == 0 && totalOrders == 0 && totalCustomers == 0;
 
   /// Vrai si le rapport a des données
   bool get hasData => !isEmpty;
@@ -422,7 +418,8 @@ class SalesReport {
   String get medianOrderValueFormatted => _formatCurrency(medianOrderValue);
 
   /// Formatage de la marge brute
-  String get estimatedGrossMarginFormatted => _formatCurrency(estimatedGrossMargin);
+  String get estimatedGrossMarginFormatted =>
+      _formatCurrency(estimatedGrossMargin);
 
   /// Formatage de la variation du revenu
   String get revenueChangeFormatted {
@@ -446,16 +443,18 @@ class SalesReport {
   String get retentionRateFormatted => '${retentionRate.toStringAsFixed(2)}%';
 
   /// Formatage du taux de conversion
-  String get conversionRateFormatted => '${conversionRate.toStringAsFixed(2)}%';
+  String get conversionRateFormatted => 'Non mesuré';
 
   /// Formatage du taux de commandes payées
   String get paidOrdersRateFormatted => '${paidOrdersRate.toStringAsFixed(1)}%';
 
   /// Formatage du taux d'annulation
-  String get cancelledOrdersRateFormatted => '${cancelledOrdersRate.toStringAsFixed(1)}%';
+  String get cancelledOrdersRateFormatted =>
+      '${cancelledOrdersRate.toStringAsFixed(1)}%';
 
   /// Formatage du taux de retour
-  String get returnedOrdersRateFormatted => '${returnedOrdersRate.toStringAsFixed(1)}%';
+  String get returnedOrdersRateFormatted =>
+      '${returnedOrdersRate.toStringAsFixed(1)}%';
 
   /// Formatage de la période
   String get periodFormatted {
@@ -468,8 +467,18 @@ class SalesReport {
   /// Formatage de la date de génération
   String get generatedAtFormatted {
     const months = [
-      'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-      'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre',
     ];
     return '${generatedAt.day} ${months[generatedAt.month - 1]} ${generatedAt.year} '
         'à ${generatedAt.hour.toString().padLeft(2, '0')}:${generatedAt.minute.toString().padLeft(2, '0')}';
@@ -498,15 +507,25 @@ class SalesReport {
       }
     }
 
-    return '$buffer FCFA';
+    return '$buffer $currency';
   }
 
   /// Formate une date en format lisible
   String _formatDate(DateTime? date) {
     if (date == null) return '';
     const months = [
-      'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-      'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -522,6 +541,7 @@ class SalesReport {
       'start_date': startDate.toIso8601String(),
       'end_date': endDate.toIso8601String(),
       'generated_at': generatedAt.toIso8601String(),
+      'currency': currency,
       'total_revenue': totalRevenue,
       'net_revenue': netRevenue,
       'tax_revenue': taxRevenue,
@@ -568,9 +588,16 @@ class SalesReport {
   factory SalesReport.fromJson(Map<String, dynamic> json) {
     return SalesReport(
       period: SalesReportPeriod.fromCode(json['period'] as String?),
-      startDate: DateTime.tryParse(json['start_date'] as String? ?? '') ?? DateTime.now(),
-      endDate: DateTime.tryParse(json['end_date'] as String? ?? '') ?? DateTime.now(),
-      generatedAt: DateTime.tryParse(json['generated_at'] as String? ?? '') ?? DateTime.now(),
+      startDate:
+          DateTime.tryParse(json['start_date'] as String? ?? '') ??
+          DateTime.now(),
+      endDate:
+          DateTime.tryParse(json['end_date'] as String? ?? '') ??
+          DateTime.now(),
+      generatedAt:
+          DateTime.tryParse(json['generated_at'] as String? ?? '') ??
+          DateTime.now(),
+      currency: json['currency'] as String? ?? 'FCFA',
       totalRevenue: (json['total_revenue'] as num?)?.toDouble() ?? 0,
       netRevenue: (json['net_revenue'] as num?)?.toDouble() ?? 0,
       taxRevenue: (json['tax_revenue'] as num?)?.toDouble() ?? 0,
@@ -596,37 +623,67 @@ class SalesReport {
       outOfStockProducts: (json['out_of_stock_products'] as num?)?.toInt() ?? 0,
       topProduct: json['top_product'] as String?,
       topProductQuantity: (json['top_product_quantity'] as num?)?.toInt() ?? 0,
-      comparisonType: SalesComparisonType.fromCode(json['comparison_type'] as String?),
+      comparisonType: SalesComparisonType.fromCode(
+        json['comparison_type'] as String?,
+      ),
       revenueChange: (json['revenue_change'] as num?)?.toDouble() ?? 0,
       ordersChange: (json['orders_change'] as num?)?.toDouble() ?? 0,
       customersChange: (json['customers_change'] as num?)?.toDouble() ?? 0,
-      averageOrderChange: (json['average_order_change'] as num?)?.toDouble() ?? 0,
+      averageOrderChange:
+          (json['average_order_change'] as num?)?.toDouble() ?? 0,
       revenueByDay: List<Map<String, dynamic>>.from(
-        (json['revenue_by_day'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['revenue_by_day'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       revenueByWeek: List<Map<String, dynamic>>.from(
-        (json['revenue_by_week'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['revenue_by_week'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       revenueByMonth: List<Map<String, dynamic>>.from(
-        (json['revenue_by_month'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['revenue_by_month'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       ordersByHour: List<Map<String, dynamic>>.from(
-        (json['orders_by_hour'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['orders_by_hour'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       ordersByDayOfWeek: List<Map<String, dynamic>>.from(
-        (json['orders_by_day_of_week'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['orders_by_day_of_week'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       topProducts: List<Map<String, dynamic>>.from(
-        (json['top_products'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['top_products'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       topProductsByQuantity: List<Map<String, dynamic>>.from(
-        (json['top_products_by_quantity'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['top_products_by_quantity'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       topCategories: List<Map<String, dynamic>>.from(
-        (json['top_categories'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['top_categories'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
       topBrands: List<Map<String, dynamic>>.from(
-        (json['top_brands'] as List?)?.map((e) => Map<String, dynamic>.from(e)) ?? [],
+        (json['top_brands'] as List?)?.map(
+              (e) => Map<String, dynamic>.from(e),
+            ) ??
+            [],
       ),
     );
   }
@@ -641,6 +698,7 @@ class SalesReport {
     DateTime? startDate,
     DateTime? endDate,
     DateTime? generatedAt,
+    String? currency,
     double? totalRevenue,
     double? netRevenue,
     double? taxRevenue,
@@ -686,6 +744,7 @@ class SalesReport {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       generatedAt: generatedAt ?? this.generatedAt,
+      currency: currency ?? this.currency,
       totalRevenue: totalRevenue ?? this.totalRevenue,
       netRevenue: netRevenue ?? this.netRevenue,
       taxRevenue: taxRevenue ?? this.taxRevenue,
@@ -722,7 +781,8 @@ class SalesReport {
       ordersByHour: ordersByHour ?? this.ordersByHour,
       ordersByDayOfWeek: ordersByDayOfWeek ?? this.ordersByDayOfWeek,
       topProducts: topProducts ?? this.topProducts,
-      topProductsByQuantity: topProductsByQuantity ?? this.topProductsByQuantity,
+      topProductsByQuantity:
+          topProductsByQuantity ?? this.topProductsByQuantity,
       topCategories: topCategories ?? this.topCategories,
       topBrands: topBrands ?? this.topBrands,
     );

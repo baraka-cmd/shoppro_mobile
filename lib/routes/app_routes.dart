@@ -17,6 +17,8 @@ class AppRoutes {
   // ============================================
   static const String login = '/login';
   static const String register = '/register';
+  static const String registerClient = '/register/client';
+  static const String registerSeller = '/register/seller';
   static const String forgotPassword = '/forgot-password';
   static const String resetPassword = '/reset-password';
 
@@ -103,7 +105,13 @@ class AppRoutes {
   static const String adminDashboard = '/admin/dashboard';
   static const String adminStats = '/admin/stats';
   static const String adminSalesReport = '/admin/stats/sales-report';
+  static const String adminMarketplaceReports = '/admin/reports/marketplace';
   static const String adminNotifications = '/admin/notifications';
+  static const String adminNotificationCampaigns =
+      '/admin/notifications/campaigns';
+  static const String adminAudit = '/admin/audit';
+  static const String adminLegal = '/admin/legal';
+  static const String adminFaq = '/admin/faq';
 
   // ============================================
   // 👑 ROUTES ADMIN - PRODUITS
@@ -134,6 +142,15 @@ class AppRoutes {
   // ============================================
   static const String adminUsers = '/admin/users';
   static const String adminUserDetail = '/admin/users/detail';
+  static const String adminAccess = '/admin/access';
+
+  // ============================================
+  // 👑 ROUTES ADMIN - VENDEURS ET KYC
+  // ============================================
+  static const String adminSellers = '/admin/sellers';
+  static const String adminSellerDetail = '/admin/sellers/detail';
+  static const String adminKyc = '/admin/kyc';
+  static const String adminKycDetail = '/admin/kyc/detail';
 
   // ============================================
   // 👑 ROUTES ADMIN - STOCKS

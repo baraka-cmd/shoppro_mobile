@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 
 // Entities (autres features)
 import '../../../orders/domain/entities/order.dart';
+import '../../domain/entities/admin_order_seller.dart';
 
 // Repositories (même feature admin)
 import '../../domain/repositories/admin_order_repository.dart';
@@ -63,20 +64,24 @@ class AdminOrderProvider extends ChangeNotifier {
 
   AdminOrderStatus2 _status = AdminOrderStatus2.initial;
   List<Order> _orders = [];
+  List<AdminOrderSeller> _sellersWithOrders = [];
+  bool _isLoadingSellers = false;
+  String? _sellerLoadError;
   String? _errorMessage;
   int _currentPage = 1;
   int _perPage = 20;
   bool _hasMore = true;
 
   // 🆕 DÉTAIL D'UNE COMMANDE
-Order? _currentOrder;
-Map<String, dynamic>? _currentOrderJson;   // 👈 NOUVEAU — JSON brut
-List<Map<String, dynamic>> _currentOrderHistory = [];
-Map<String, dynamic>? _currentOrderTracking;
+  Order? _currentOrder;
+  Map<String, dynamic>? _currentOrderJson; // 👈 NOUVEAU — JSON brut
+  List<Map<String, dynamic>> _currentOrderHistory = [];
+  Map<String, dynamic>? _currentOrderTracking;
 
   // Filtres
   String? _filterStatus;
   String? _filterPaymentStatus;
+  int? _filterSellerId;
   String? _searchQuery;
   String _sortBy = 'created_at';
   String _sortDirection = 'desc';
@@ -94,7 +99,7 @@ Map<String, dynamic>? _currentOrderTracking;
   // ============================================
 
   AdminOrderProvider({AdminOrderRepository? repository})
-      : _repository = repository ?? AdminOrderRepositoryImpl();
+    : _repository = repository ?? AdminOrderRepositoryImpl();
 
   // ============================================
   // GETTERS
@@ -121,10 +126,14 @@ Map<String, dynamic>? _currentOrderTracking;
   Map<String, int> get paymentStatusCounts =>
       Map.unmodifiable(_paymentStatusCounts);
   double get totalRevenue => _totalRevenue;
+  List<AdminOrderSeller> get sellersWithOrders =>
+      List.unmodifiable(_sellersWithOrders);
+  bool get isLoadingSellers => _isLoadingSellers;
+  String? get sellerLoadError => _sellerLoadError;
 
   // 🆕 Getters détail
   Order? get currentOrder => _currentOrder;
-  Map<String, dynamic>? get currentOrderJson => _currentOrderJson;   // 👈 NOUVEAU
+  Map<String, dynamic>? get currentOrderJson => _currentOrderJson; // 👈 NOUVEAU
   List<Map<String, dynamic>> get currentOrderHistory =>
       List.unmodifiable(_currentOrderHistory);
   Map<String, dynamic>? get currentOrderTracking => _currentOrderTracking;
@@ -132,6 +141,7 @@ Map<String, dynamic>? _currentOrderTracking;
 
   String? get filterStatus => _filterStatus;
   String? get filterPaymentStatus => _filterPaymentStatus;
+  int? get filterSellerId => _filterSellerId;
 
   // ============================================
   // COMMANDES PAR STATUT
@@ -175,6 +185,7 @@ Map<String, dynamic>? _currentOrderTracking;
         perPage: _perPage,
         status: _filterStatus,
         paymentStatus: _filterPaymentStatus,
+        sellerId: _filterSellerId,
         searchQuery: _searchQuery,
         sortBy: _sortBy,
         sortDirection: _sortDirection,
@@ -207,6 +218,7 @@ Map<String, dynamic>? _currentOrderTracking;
         perPage: _perPage,
         status: _filterStatus,
         paymentStatus: _filterPaymentStatus,
+        sellerId: _filterSellerId,
         searchQuery: _searchQuery,
         sortBy: _sortBy,
         sortDirection: _sortDirection,
@@ -238,6 +250,7 @@ Map<String, dynamic>? _currentOrderTracking;
         perPage: _perPage,
         status: _filterStatus,
         paymentStatus: _filterPaymentStatus,
+        sellerId: _filterSellerId,
         searchQuery: _searchQuery,
         sortBy: _sortBy,
         sortDirection: _sortDirection,
@@ -267,55 +280,55 @@ Map<String, dynamic>? _currentOrderTracking;
   /// - L'historique des statuts
   /// - Le suivi de livraison (si existant)
   Future<void> loadOrderDetail(int orderId) async {
-  _status = AdminOrderStatus2.loadingDetail;
-  _errorMessage = null;
-  _currentOrder = null;
-  _currentOrderJson = null;
-  _currentOrderHistory = [];
-  _currentOrderTracking = null;
-  notifyListeners();
+    _status = AdminOrderStatus2.loadingDetail;
+    _errorMessage = null;
+    _currentOrder = null;
+    _currentOrderJson = null;
+    _currentOrderHistory = [];
+    _currentOrderTracking = null;
+    notifyListeners();
 
-  try {
-    // 1. Charger la commande
-    final order = await _repository.getOrderById(orderId);
+    try {
+      // 1. Charger la commande
+      final order = await _repository.getOrderById(orderId);
 
-    if (order == null) {
-      _errorMessage = 'Commande introuvable.';
+      if (order == null) {
+        _errorMessage = 'Commande introuvable.';
+        _status = AdminOrderStatus2.error;
+        notifyListeners();
+        return;
+      }
+
+      _currentOrder = order;
+      // ⚠️ Le JSON brut n'est pas retourné par getOrderById
+      // → On va devoir utiliser l'API directement OU enrichir le repo
+      // Pour l'instant, on utilise Order + les données qu'il a
+
+      // 2. Charger l'historique
+      try {
+        _currentOrderHistory = await _repository.getOrderStatusHistory(orderId);
+      } catch (e) {
+        debugPrint('⚠️ Historique non chargé: $e');
+        _currentOrderHistory = [];
+      }
+
+      // 3. Charger le tracking
+      try {
+        _currentOrderTracking = await _repository.getOrderTracking(orderId);
+      } catch (e) {
+        debugPrint('⚠️ Tracking non chargé: $e');
+        _currentOrderTracking = null;
+      }
+
+      _status = AdminOrderStatus2.loaded;
+    } catch (e) {
+      _errorMessage = e.toString();
       _status = AdminOrderStatus2.error;
-      notifyListeners();
-      return;
+      debugPrint('Erreur loadOrderDetail: $e');
     }
 
-    _currentOrder = order;
-    // ⚠️ Le JSON brut n'est pas retourné par getOrderById
-    // → On va devoir utiliser l'API directement OU enrichir le repo
-    // Pour l'instant, on utilise Order + les données qu'il a
-
-    // 2. Charger l'historique
-    try {
-      _currentOrderHistory = await _repository.getOrderStatusHistory(orderId);
-    } catch (e) {
-      debugPrint('⚠️ Historique non chargé: $e');
-      _currentOrderHistory = [];
-    }
-
-    // 3. Charger le tracking
-    try {
-      _currentOrderTracking = await _repository.getOrderTracking(orderId);
-    } catch (e) {
-      debugPrint('⚠️ Tracking non chargé: $e');
-      _currentOrderTracking = null;
-    }
-
-    _status = AdminOrderStatus2.loaded;
-  } catch (e) {
-    _errorMessage = e.toString();
-    _status = AdminOrderStatus2.error;
-    debugPrint('Erreur loadOrderDetail: $e');
+    notifyListeners();
   }
-
-  notifyListeners();
-}
 
   /// Récupère une commande depuis la liste locale (instantané).
   ///
@@ -350,12 +363,12 @@ Map<String, dynamic>? _currentOrderTracking;
 
   /// Efface le détail courant.
   void clearCurrentOrder() {
-  _currentOrder = null;
-  _currentOrderJson = null;
-  _currentOrderHistory = [];
-  _currentOrderTracking = null;
-  notifyListeners();
-}
+    _currentOrder = null;
+    _currentOrderJson = null;
+    _currentOrderHistory = [];
+    _currentOrderTracking = null;
+    notifyListeners();
+  }
 
   // ============================================
   // RECHERCHE ET FILTRES
@@ -376,6 +389,26 @@ Map<String, dynamic>? _currentOrderTracking;
     await loadOrders();
   }
 
+  Future<void> loadSellersWithOrders() async {
+    _isLoadingSellers = true;
+    _sellerLoadError = null;
+    notifyListeners();
+    try {
+      _sellersWithOrders = await _repository.getSellersWithOrders();
+    } catch (e) {
+      _sellerLoadError = e.toString();
+      debugPrint('Erreur loadSellersWithOrders: $e');
+    } finally {
+      _isLoadingSellers = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> filterBySeller(int? sellerId) async {
+    _filterSellerId = sellerId;
+    await loadOrders();
+  }
+
   Future<void> sort(String sortBy, {String direction = 'asc'}) async {
     _sortBy = sortBy;
     _sortDirection = direction;
@@ -385,6 +418,7 @@ Map<String, dynamic>? _currentOrderTracking;
   Future<void> clearFilters() async {
     _filterStatus = null;
     _filterPaymentStatus = null;
+    _filterSellerId = null;
     _searchQuery = null;
     _sortBy = 'created_at';
     _sortDirection = 'desc';
@@ -673,8 +707,7 @@ Map<String, dynamic>? _currentOrderTracking;
   Future<void> _loadStatistics() async {
     try {
       _statusCounts = await _repository.getOrdersCountByStatus();
-      _paymentStatusCounts =
-          await _repository.getOrdersCountByPaymentStatus();
+      _paymentStatusCounts = await _repository.getOrdersCountByPaymentStatus();
       _totalRevenue = await _repository.getTotalRevenue();
     } catch (e) {
       debugPrint('Erreur _loadStatistics: $e');

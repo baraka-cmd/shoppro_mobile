@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 
 enum UserRole {
   admin,
+  adminStaff,
   seller,
   deliveryDriver,
   client,
@@ -16,6 +17,8 @@ enum UserRole {
     switch (role?.toLowerCase()) {
       case 'admin':
         return UserRole.admin;
+      case 'admin_staff':
+        return UserRole.adminStaff;
       case 'seller':
       case 'vendeur':
         return UserRole.seller;
@@ -40,6 +43,10 @@ enum UserRole {
       return UserRole.admin;
     }
 
+    if (roles.contains('admin_staff')) {
+      return UserRole.adminStaff;
+    }
+
     if (roles.contains('seller')) {
       return UserRole.seller;
     }
@@ -60,6 +67,8 @@ enum UserRole {
     switch (this) {
       case UserRole.admin:
         return 'Administrateur';
+      case UserRole.adminStaff:
+        return 'Personnel administratif';
       case UserRole.seller:
         return 'Vendeur';
       case UserRole.deliveryDriver:
@@ -76,6 +85,8 @@ enum UserRole {
     switch (this) {
       case UserRole.admin:
         return 'Admin';
+      case UserRole.adminStaff:
+        return 'Personnel';
       case UserRole.seller:
         return 'Vendeur';
       case UserRole.deliveryDriver:
@@ -92,6 +103,8 @@ enum UserRole {
     switch (this) {
       case UserRole.admin:
         return Icons.admin_panel_settings;
+      case UserRole.adminStaff:
+        return Icons.support_agent;
       case UserRole.seller:
         return Icons.storefront;
       case UserRole.deliveryDriver:
@@ -108,6 +121,8 @@ enum UserRole {
     switch (this) {
       case UserRole.admin:
         return AppColors.error;
+      case UserRole.adminStaff:
+        return AppColors.info;
       case UserRole.seller:
         return AppColors.warning;
       case UserRole.deliveryDriver:
@@ -124,6 +139,8 @@ enum UserRole {
     switch (this) {
       case UserRole.admin:
         return AppColors.error.withValues(alpha: 0.1);
+      case UserRole.adminStaff:
+        return AppColors.info.withValues(alpha: 0.1);
       case UserRole.seller:
         return AppColors.warning.withValues(alpha: 0.1);
       case UserRole.deliveryDriver:
@@ -140,6 +157,8 @@ enum UserRole {
     switch (this) {
       case UserRole.admin:
         return 100;
+      case UserRole.adminStaff:
+        return 80;
       case UserRole.seller:
         return 50;
       case UserRole.deliveryDriver:
@@ -175,7 +194,8 @@ enum UserRole {
   bool isBelow(UserRole other) => level < other.level;
 
   /// Vérifier si le rôle a accès admin
-  bool get hasAdminAccess => level >= UserRole.admin.level;
+  bool get hasAdminAccess =>
+      this == UserRole.admin || this == UserRole.adminStaff;
 
   /// Vérifier si le rôle a accès vendeur
   bool get hasSellerAccess => level >= UserRole.seller.level;
@@ -202,6 +222,8 @@ enum UserRole {
           'delete-user',
           'manage-settings',
         ];
+      case UserRole.adminStaff:
+        return const [];
       case UserRole.seller:
         return [
           'create-product',

@@ -137,6 +137,20 @@ class AdminSettingRepositoryImpl implements AdminSettingRepository {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getSettingHistory(String key) async {
+    final response = await _api.getSettingHistory(key);
+    final data = response['data'];
+    if (data is! List) {
+      throw const FormatException('Format d’historique des paramètres invalide.');
+    }
+
+    return data
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  @override
   Future<String> getSettingValue(String key, {String defaultValue = ''}) async {
     final setting = await getSettingByKey(key);
     return setting?.value ?? defaultValue;
@@ -297,9 +311,17 @@ class AdminSettingRepositoryImpl implements AdminSettingRepository {
   }
 
   @override
-  Future<bool> updateSettingValue(String key, String value) async {
+  Future<bool> updateSettingValue(
+    String key,
+    String value, {
+    DateTime? effectiveAt,
+  }) async {
     try {
-      final response = await _api.updateSetting(key, value);
+      final response = await _api.updateSetting(
+        key,
+        value,
+        effectiveAt: effectiveAt,
+      );
       return response['success'] as bool? ?? true;
     } catch (e) {
       debugPrint('Erreur updateSettingValue: $e');

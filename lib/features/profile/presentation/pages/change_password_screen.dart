@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../routes/app_routes.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/password_textfield.dart';
 import '../../../auth/presentation/widgets/password_strength_indicator.dart';
@@ -485,7 +486,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 10),
 
               const Text(
-                'Votre mot de passe a été modifié avec succès.\nVous pouvez maintenant vous connecter avec votre nouveau mot de passe.',
+                'Votre mot de passe a été modifié et vos sessions ont été fermées.\nConnectez-vous à nouveau avec votre nouveau mot de passe.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Poppins',
@@ -500,7 +501,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
               ElevatedButton(
                 onPressed: () {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.login,
+                    (route) => false,
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -513,7 +517,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   shadowColor: AppColors.primary.withValues(alpha: 0.3),
                 ),
                 child: const Text(
-                  'RETOUR AU PROFIL',
+                  'SE RECONNECTER',
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 15,

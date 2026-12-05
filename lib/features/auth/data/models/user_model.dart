@@ -22,6 +22,7 @@ class UserModel extends User {
     super.language,
     super.currency,
     super.roles,
+    super.permissions,
     super.totalOrders,
     super.totalSpent,
     super.emailVerified,
@@ -49,10 +50,16 @@ class UserModel extends User {
       city: _parseNullableString(profile?['city']),
       language: _parseNullableString(profile?['language']),
       currency: _parseNullableString(profile?['currency']),
-      roles: (json['roles'] as List<dynamic>?)
+      roles:
+          (json['roles'] as List<dynamic>?)
               ?.whereType<Map<String, dynamic>>()
               .map((role) => _parseString(role['name']))
               .where((name) => name.isNotEmpty)
+              .toList() ??
+          [],
+      permissions:
+          (json['permissions'] as List<dynamic>?)
+              ?.whereType<String>()
               .toList() ??
           [],
       totalOrders: _parseInt(stats?['total_orders']),
@@ -84,14 +91,15 @@ class UserModel extends User {
         'language': json['language'],
         'currency': json['currency'],
       },
-      'roles': (json['roles'] as List)
-          .map((role) => {'name': role})
-          .toList(),
+      'roles': (json['roles'] as List).map((role) => {'name': role}).toList(),
+      'permissions': json['permissions'],
       'stats': {
         'total_orders': json['total_orders'],
         'total_spent': json['total_spent'],
       },
-      'email_verified_at': json['email_verified'] ? DateTime.now().toIso8601String() : null,
+      'email_verified_at': json['email_verified']
+          ? DateTime.now().toIso8601String()
+          : null,
       'is_active': json['is_active'],
       'is_banned': json['is_banned'],
       'is_suspended': json['is_suspended'],
@@ -115,6 +123,7 @@ class UserModel extends User {
       language: user.language,
       currency: user.currency,
       roles: user.roles,
+      permissions: user.permissions,
       totalOrders: user.totalOrders,
       totalSpent: user.totalSpent,
       emailVerified: user.emailVerified,

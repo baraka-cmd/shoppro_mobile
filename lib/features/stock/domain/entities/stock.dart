@@ -7,6 +7,8 @@ class Stock {
   final String productName;
   final String? productImage;
   final String productSku;
+  final int? sellerId;
+  final String? ownerName;
   final int warehouseId;
   final String warehouseName;
   final int quantity;
@@ -25,6 +27,8 @@ class Stock {
     required this.productName,
     this.productImage,
     required this.productSku,
+    this.sellerId,
+    this.ownerName,
     required this.warehouseId,
     required this.warehouseName,
     this.quantity = 0,
@@ -99,6 +103,8 @@ class Stock {
     String? productName,
     String? productImage,
     String? productSku,
+    int? sellerId,
+    String? ownerName,
     int? warehouseId,
     String? warehouseName,
     int? quantity,
@@ -117,6 +123,8 @@ class Stock {
       productName: productName ?? this.productName,
       productImage: productImage ?? this.productImage,
       productSku: productSku ?? this.productSku,
+      sellerId: sellerId ?? this.sellerId,
+      ownerName: ownerName ?? this.ownerName,
       warehouseId: warehouseId ?? this.warehouseId,
       warehouseName: warehouseName ?? this.warehouseName,
       quantity: quantity ?? this.quantity,
@@ -139,6 +147,8 @@ class Stock {
       'product_name': productName,
       'product_image': productImage,
       'product_sku': productSku,
+      'seller_id': sellerId,
+      'owner_name': ownerName,
       'warehouse_id': warehouseId,
       'warehouse_name': warehouseName,
       'quantity': quantity,
@@ -161,6 +171,8 @@ class Stock {
       productName: json['product_name'] as String? ?? '',
       productImage: json['product_image'] as String?,
       productSku: json['product_sku'] as String? ?? '',
+      sellerId: _parseOptionalInt(json['seller_id']),
+      ownerName: json['owner_name'] as String?,
       warehouseId: json['warehouse_id'] as int? ?? 0,
       warehouseName: json['warehouse_name'] as String? ?? '',
       quantity: json['quantity'] as int? ?? 0,
@@ -174,4 +186,9 @@ class Stock {
       isActive: json['is_active'] as bool? ?? true,
     );
   }
+
+    static int? _parseOptionalInt(dynamic value) {
+      if (value is int) return value;
+      return int.tryParse(value?.toString() ?? '');
+    }
 }

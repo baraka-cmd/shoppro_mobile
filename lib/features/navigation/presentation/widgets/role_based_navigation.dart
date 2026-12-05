@@ -458,6 +458,7 @@ class RoleNavigationItems {
   static List<NavigationItem> getItemsForRole(UserRole role) {
     switch (role) {
       case UserRole.admin:
+      case UserRole.adminStaff:
         return adminItems;
       case UserRole.seller:
         return sellerItems;

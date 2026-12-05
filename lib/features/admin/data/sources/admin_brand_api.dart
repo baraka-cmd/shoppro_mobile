@@ -12,9 +12,12 @@ class AdminBrandApi {
 
   AdminBrandApi({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
-  Future<Map<String, dynamic>> getBrands() async {
+  Future<Map<String, dynamic>> getBrands({int perPage = 100}) async {
     try {
-      final response = await _dio.get('/brands');
+      final response = await _dio.get(
+        '/admin/brands',
+        queryParameters: {'per_page': perPage},
+      );
       return _parseResponse(response);
     } on DioException catch (e) {
       throw _handleError(e);
